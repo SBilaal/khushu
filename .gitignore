@@ -33,6 +33,13 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Private planning, agent guidance, and design working files.
+# Keep public, reviewer-facing documentation deliberately curated elsewhere.
+.scratch/
+docs/agents/
+docs/plans/
+docs/design/
+
 # Symbolication related
 app.*.symbols
 
