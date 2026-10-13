@@ -57,6 +57,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    - assets/fonts/literata/OFL.txt
+    - assets/fonts/plusjakartasans/OFL.txt
+    - assets/fonts/dmmono/OFL.txt
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
@@ -87,3 +92,50 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+  fonts:
+    - family: Literata
+      fonts:
+        - asset: assets/fonts/literata/Literata[opsz,wght].ttf
+          weight: 400
+        - asset: assets/fonts/literata/Literata[opsz,wght].ttf
+          weight: 500
+        - asset: assets/fonts/literata/Literata[opsz,wght].ttf
+          weight: 600
+        - asset: assets/fonts/literata/Literata-Italic[opsz,wght].ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/literata/Literata-Italic[opsz,wght].ttf
+          weight: 500
+          style: italic
+        - asset: assets/fonts/literata/Literata-Italic[opsz,wght].ttf
+          weight: 600
+          style: italic
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/plusjakartasans/PlusJakartaSans[wght].ttf
+          weight: 400
+        - asset: assets/fonts/plusjakartasans/PlusJakartaSans[wght].ttf
+          weight: 500
+        - asset: assets/fonts/plusjakartasans/PlusJakartaSans[wght].ttf
+          weight: 600
+        - asset: assets/fonts/plusjakartasans/PlusJakartaSans[wght].ttf
+          weight: 700
+        - asset: assets/fonts/plusjakartasans/PlusJakartaSans-Italic[wght].ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/plusjakartasans/PlusJakartaSans-Italic[wght].ttf
+          weight: 500
+          style: italic
+        - asset: assets/fonts/plusjakartasans/PlusJakartaSans-Italic[wght].ttf
+          weight: 600
+          style: italic
+        - asset: assets/fonts/plusjakartasans/PlusJakartaSans-Italic[wght].ttf
+          weight: 700
+          style: italic
+    - family: DM Mono
+      fonts:
+        - asset: assets/fonts/dmmono/DMMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/dmmono/DMMono-Medium.ttf
+          weight: 500
