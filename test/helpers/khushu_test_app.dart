@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khushu/app/app.dart';
+import 'package:khushu/features/schedule/domain/city_record.dart';
+import 'package:khushu/features/schedule/domain/ports.dart';
+import 'package:khushu/features/schedule/presentation/schedule_providers.dart';
+
+import '../features/schedule/fakes.dart';
+
+const testCities = [
+  CityRecord(
+    id: 2643743,
+    name: 'London',
+    asciiName: 'London',
+    region: 'England',
+    country: 'United Kingdom',
+    countryCode: 'GB',
+    latitude: 51.50853,
+    longitude: -0.12574,
+    timeZone: 'Europe/London',
+    population: 8961989,
+  ),
+  CityRecord(
+    id: 6058560,
+    name: 'London',
+    asciiName: 'London',
+    region: 'Ontario',
+    country: 'Canada',
+    countryCode: 'CA',
+    latitude: 42.98339,
+    longitude: -81.23304,
+    timeZone: 'America/Toronto',
+    population: 422324,
+  ),
+];
+
+/// A fixed instant: 09:00 UTC on Sunday 15 November 2026.
+final testNow = DateTime.utc(2026, 11, 15, 9);
+
+/// The app with local storage, the city list and the clock replaced by
+/// controlled test versions. Calculation and time zones stay real.
+Widget khushuTestApp({
+  PrayerTimesProfileRepository? repository,
+  CityDirectory? directory,
+  DateTime? now,
+  ThemeMode themeMode = ThemeMode.light,
+}) => ProviderScope(
+  overrides: [
+    profileRepositoryProvider.overrideWithValue(
+      repository ?? InMemoryProfileRepository(),
+    ),
+    cityDirectoryProvider.overrideWithValue(
+      directory ?? const ListCityDirectory(testCities),
+    ),
+    clockProvider.overrideWithValue(() => now ?? testNow),
+  ],
+  child: KhushuApp(themeMode: themeMode),
+);
+
+/// Pumps [khushuTestApp] and lets the saved schedule finish loading.
+Future<void> pumpKhushu(
+  WidgetTester tester, {
+  PrayerTimesProfileRepository? repository,
+  ThemeMode themeMode = ThemeMode.light,
+}) async {
+  await tester.pumpWidget(
+    khushuTestApp(repository: repository, themeMode: themeMode),
+  );
+  await tester.pump();
+}

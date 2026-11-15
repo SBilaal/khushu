@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:khushu/app/app.dart';
+import 'helpers/khushu_test_app.dart';
 
 void main() {
   testWidgets('launches the branded Today shell', (WidgetTester tester) async {
-    await tester.pumpWidget(const KhushuApp());
+    await pumpKhushu(tester);
 
     expect(find.text('khushu\''), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
@@ -14,7 +14,7 @@ void main() {
   testWidgets('Today inherits the Earthbound paper background', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const KhushuApp());
+    await pumpKhushu(tester);
     final context = tester.element(find.byType(Scaffold));
     expect(Theme.of(context).scaffoldBackgroundColor, const Color(0xFFDAD7CD));
   });
@@ -22,13 +22,13 @@ void main() {
   testWidgets('Today text inherits the Earthbound primary text colour', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const KhushuApp());
+    await pumpKhushu(tester);
 
     final context = tester.element(find.text('Today'));
     expect(DefaultTextStyle.of(context).style.color, const Color(0xFF344E41));
   });
   testWidgets('Night renders the same shell with paper text', (tester) async {
-    await tester.pumpWidget(const KhushuApp(themeMode: ThemeMode.dark));
+    await pumpKhushu(tester, themeMode: ThemeMode.dark);
     final context = tester.element(find.byType(Scaffold));
     expect(Theme.of(context).scaffoldBackgroundColor, const Color(0xFF1F342D));
     final labelContext = tester.element(find.text('Today'));
@@ -43,7 +43,7 @@ void main() {
   ) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-    await tester.pumpWidget(const KhushuApp());
+    await pumpKhushu(tester);
     final context = tester.element(find.byType(Scaffold));
     expect(Theme.of(context).brightness, Brightness.light);
   });
@@ -51,7 +51,7 @@ void main() {
   testWidgets('reduced motion disables theme and button transitions', (
     tester,
   ) async {
-    await tester.pumpWidget(const KhushuApp());
+    await pumpKhushu(tester);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -65,16 +65,16 @@ void main() {
     );
   });
 
-  testWidgets('Today and onboarding are navigable placeholders', (
+  testWidgets('Get started opens city search, and back returns to Today', (
     tester,
   ) async {
-    await tester.pumpWidget(const KhushuApp());
+    await pumpKhushu(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    expect(find.text('Onboarding'), findsOneWidget);
-    await tester.tap(find.text('View Today'));
+    expect(find.text('Choose your city'), findsOneWidget);
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Get started'), findsOneWidget);
   });
 
   testWidgets('preview switches both appearances and supports large text', (
@@ -86,7 +86,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(const KhushuApp());
+    await pumpKhushu(tester);
     await tester.tap(find.byTooltip('Appearance preview'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Night'));

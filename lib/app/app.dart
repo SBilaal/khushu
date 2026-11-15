@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:khushu/app/theme/khushu_theme.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/screens/today_screen.dart';
-import 'package:khushu/app/screens/onboarding_screen.dart';
 import 'package:khushu/app/screens/theme_preview_screen.dart';
+import 'package:khushu/features/schedule/presentation/city_search_screen.dart';
 
 class KhushuApp extends StatefulWidget {
   const KhushuApp({super.key, this.themeMode = ThemeMode.light});
@@ -64,7 +64,7 @@ class _KhushuAppState extends State<KhushuApp> with WidgetsBindingObserver {
       initialRoute: '/',
       routes: {
         '/': (_) => const TodayScreen(),
-        '/onboarding': (_) => const OnboardingScreen(),
+        '/choose-city': (_) => const CitySearchScreen(),
         '/preview': (_) => ThemePreviewScreen(
           onThemeChanged: (mode) => setState(() => _themeMode = mode),
         ),
