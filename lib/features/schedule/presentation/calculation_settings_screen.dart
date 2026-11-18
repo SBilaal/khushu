@@ -6,6 +6,7 @@ import '../../../app/theme/khushu_layout.dart';
 import '../../../app/theme/khushu_typography.dart';
 import '../domain/calculation_settings.dart';
 import '../domain/prayer_times_profile.dart';
+import '../domain/schedule_location.dart';
 import 'schedule_providers.dart';
 import 'time_format.dart';
 
@@ -20,7 +21,7 @@ class CalculationSettingsScreen extends ConsumerStatefulWidget {
     this.isFirstSetup = false,
   });
 
-  final LocationAnchor location;
+  final ScheduleLocation location;
   final String timeZone;
   final CalculationSettings initialSettings;
   final bool isFirstSetup;

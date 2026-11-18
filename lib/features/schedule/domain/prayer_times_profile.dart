@@ -1,55 +1,7 @@
 import 'package:meta/meta.dart';
 
 import 'calculation_settings.dart';
-import 'city_record.dart';
-
-/// The place a schedule is calculated for. Stored only on this device.
-@immutable
-final class LocationAnchor {
-  const LocationAnchor({
-    required this.cityId,
-    required this.label,
-    required this.latitude,
-    required this.longitude,
-  });
-
-  factory LocationAnchor.fromCity(CityRecord city) => LocationAnchor(
-    cityId: city.id,
-    label: city.label,
-    latitude: city.latitude,
-    longitude: city.longitude,
-  );
-
-  factory LocationAnchor.fromJson(Map<String, Object?> json) => LocationAnchor(
-    cityId: json['cityId'] as int,
-    label: json['label'] as String,
-    latitude: (json['latitude'] as num).toDouble(),
-    longitude: (json['longitude'] as num).toDouble(),
-  );
-
-  final int cityId;
-  final String label;
-  final double latitude;
-  final double longitude;
-
-  Map<String, Object?> toJson() => {
-    'cityId': cityId,
-    'label': label,
-    'latitude': latitude,
-    'longitude': longitude,
-  };
-
-  @override
-  bool operator ==(Object other) =>
-      other is LocationAnchor &&
-      other.cityId == cityId &&
-      other.label == label &&
-      other.latitude == latitude &&
-      other.longitude == longitude;
-
-  @override
-  int get hashCode => Object.hash(cityId, label, latitude, longitude);
-}
+import 'schedule_location.dart';
 
 /// Numeric values a named method resolved to when the profile was saved.
 ///
@@ -181,7 +133,7 @@ final class PrayerTimesProfile {
       throw FormatException('Unsupported profile schema version: $version');
     }
     return PrayerTimesProfile(
-      location: LocationAnchor.fromJson(
+      location: ScheduleLocation.fromJson(
         (json['location'] as Map).cast<String, Object?>(),
       ),
       timeZone: json['timeZone'] as String,
@@ -199,7 +151,7 @@ final class PrayerTimesProfile {
 
   static const schemaVersion = 1;
 
-  final LocationAnchor location;
+  final ScheduleLocation location;
 
   /// IANA time zone the schedule is shown in.
   final String timeZone;

@@ -6,6 +6,7 @@ import 'package:khushu/features/schedule/data/iana_zone_converter.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
 import 'package:khushu/features/schedule/domain/daily_schedule.dart';
 import 'package:khushu/features/schedule/domain/prayer_times_profile.dart';
+import 'package:khushu/features/schedule/domain/schedule_location.dart';
 
 void main() {
   const calculator = AdhanPrayerTimesCalculator();
@@ -17,8 +18,8 @@ void main() {
     required String timeZone,
     required CalculationSettings settings,
   }) => PrayerTimesProfile(
-    location: LocationAnchor(
-      cityId: 1,
+    location: ScheduleLocation(
+      sourceCityId: 1,
       label: 'Test',
       latitude: latitude,
       longitude: longitude,

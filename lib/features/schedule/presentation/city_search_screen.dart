@@ -5,7 +5,7 @@ import '../../../app/theme/khushu_layout.dart';
 import '../../../app/theme/khushu_typography.dart';
 import '../domain/calculation_settings.dart';
 import '../domain/city_record.dart';
-import '../domain/prayer_times_profile.dart';
+import '../domain/schedule_location.dart';
 import 'calculation_settings_screen.dart';
 import 'schedule_providers.dart';
 
@@ -33,7 +33,7 @@ class _CitySearchScreenState extends ConsumerState<CitySearchScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => CalculationSettingsScreen(
-          location: LocationAnchor.fromCity(city),
+          location: ScheduleLocation.fromCity(city),
           timeZone: city.timeZone,
           initialSettings: CalculationSettings.defaultsFor(city.latitude),
           isFirstSetup: true,

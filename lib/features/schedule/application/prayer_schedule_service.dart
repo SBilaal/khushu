@@ -2,6 +2,7 @@ import '../domain/calculation_settings.dart';
 import '../domain/daily_schedule.dart';
 import '../domain/ports.dart';
 import '../domain/prayer_times_profile.dart';
+import '../domain/schedule_location.dart';
 
 /// A saved profile together with the schedule for its current local day.
 typedef TodaySchedule = ({PrayerTimesProfile profile, DailySchedule schedule});
@@ -27,7 +28,7 @@ final class PrayerScheduleService {
   /// A profile capturing every calculation input, including the numeric
   /// values [settings] resolve to today and the engine version.
   PrayerTimesProfile buildProfile({
-    required LocationAnchor location,
+    required ScheduleLocation location,
     required String timeZone,
     required CalculationSettings settings,
   }) => PrayerTimesProfile(

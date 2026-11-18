@@ -10,6 +10,7 @@ import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart
 import 'package:khushu/features/schedule/data/drift_profile_repository.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
 import 'package:khushu/features/schedule/domain/prayer_times_profile.dart';
+import 'package:khushu/features/schedule/domain/schedule_location.dart';
 
 void main() {
   late Directory dir;
@@ -25,8 +26,8 @@ void main() {
       51.5,
     ).copyWith(madhhab: AsrMadhhab.hanafi).withOffset(DailyTime.isha, -4);
     return PrayerTimesProfile(
-      location: const LocationAnchor(
-        cityId: 2643743,
+      location: const ScheduleLocation(
+        sourceCityId: 2643743,
         label: 'London, England, United Kingdom',
         latitude: 51.50853,
         longitude: -0.12574,

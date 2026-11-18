@@ -5,6 +5,7 @@ import 'package:khushu/features/schedule/data/iana_zone_converter.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
 import 'package:khushu/features/schedule/domain/daily_schedule.dart';
 import 'package:khushu/features/schedule/domain/prayer_times_profile.dart';
+import 'package:khushu/features/schedule/domain/schedule_location.dart';
 import 'package:khushu/features/schedule/presentation/time_format.dart';
 
 import '../../../helpers/khushu_test_app.dart';
@@ -18,7 +19,7 @@ void main() {
   /// What the real engine gives London today, shown in London time.
   String expectedLondon(DailyTime time, CalculationSettings settings) {
     final profile = PrayerTimesProfile(
-      location: LocationAnchor.fromCity(london),
+      location: ScheduleLocation.fromCity(london),
       timeZone: london.timeZone,
       settings: settings,
       resolved: calculator.resolve(settings),
@@ -93,7 +94,7 @@ void main() {
     final settings = CalculationSettings.defaultsFor(london.latitude);
     final repository = InMemoryProfileRepository(
       PrayerTimesProfile(
-        location: LocationAnchor.fromCity(london),
+        location: ScheduleLocation.fromCity(london),
         timeZone: london.timeZone,
         settings: settings,
         resolved: calculator.resolve(settings),
@@ -116,7 +117,7 @@ void main() {
     final settings = CalculationSettings.defaultsFor(london.latitude);
     final repository = InMemoryProfileRepository(
       PrayerTimesProfile(
-        location: LocationAnchor.fromCity(london),
+        location: ScheduleLocation.fromCity(london),
         timeZone: london.timeZone,
         settings: settings,
         resolved: calculator.resolve(settings),
@@ -140,7 +141,7 @@ void main() {
         .copyWith(madhhab: AsrMadhhab.hanafi)
         .withOffset(DailyTime.maghrib, 2);
     expect(repository.saved!.settings, changed);
-    expect(repository.saved!.location, LocationAnchor.fromCity(london));
+    expect(repository.saved!.location, ScheduleLocation.fromCity(london));
     expect(
       shown(tester, DailyTime.asr),
       expectedLondon(DailyTime.asr, changed),

@@ -5,6 +5,7 @@ import 'package:khushu/features/schedule/domain/city_record.dart';
 import 'package:khushu/features/schedule/domain/daily_schedule.dart';
 import 'package:khushu/features/schedule/domain/ports.dart';
 import 'package:khushu/features/schedule/domain/prayer_times_profile.dart';
+import 'package:khushu/features/schedule/domain/schedule_location.dart';
 
 import '../fakes.dart';
 
@@ -47,7 +48,7 @@ void main() {
       'day\'s schedule', () async {
     final settings = CalculationSettings.defaultsFor(karachi.latitude);
     final profile = service().buildProfile(
-      location: LocationAnchor.fromCity(karachi),
+      location: ScheduleLocation.fromCity(karachi),
       timeZone: karachi.timeZone,
       settings: settings,
     );
@@ -66,7 +67,7 @@ void main() {
   test('a relaunch reads the saved profile without recalculating its '
       'parameters', () async {
     final profile = service().buildProfile(
-      location: LocationAnchor.fromCity(karachi),
+      location: ScheduleLocation.fromCity(karachi),
       timeZone: karachi.timeZone,
       settings: CalculationSettings.defaultsFor(karachi.latitude),
     );
@@ -83,7 +84,7 @@ void main() {
 
   test('changing settings keeps the location and re-resolves parameters', () {
     final original = service().buildProfile(
-      location: LocationAnchor.fromCity(karachi),
+      location: ScheduleLocation.fromCity(karachi),
       timeZone: karachi.timeZone,
       settings: CalculationSettings.defaultsFor(karachi.latitude),
     );
