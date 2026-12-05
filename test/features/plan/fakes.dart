@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
@@ -6,6 +9,8 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
   PrayerActionPlan? plan;
   final Map<String, OccurrenceSnapshot> snapshotsById = {};
   final Map<int, ScheduledDelivery> deliveriesById = {};
+  final Map<String, CheckInEvent> eventsById = {};
+  final Set<String> followUpIds = {};
 
   @override
   Future<PrayerActionPlan?> loadPlan() async => plan;
@@ -25,11 +30,19 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
       deliveriesById.values.toList();
 
   @override
+  Future<List<CheckInEvent>> events() async => eventsById.values.toList();
+
+  @override
+  Future<Set<String>> followUpOccurrenceIds() async => Set.of(followUpIds);
+
+  @override
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
     List<String> removeSnapshotIds = const [],
     List<ScheduledDelivery> addDeliveries = const [],
     List<int> removeDeliveryIds = const [],
+    List<CheckInEvent> addEvents = const [],
+    List<String> markFollowUpOccurrenceIds = const [],
   }) async {
     removeSnapshotIds.forEach(snapshotsById.remove);
     removeDeliveryIds.forEach(deliveriesById.remove);
@@ -39,17 +52,48 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
     for (final d in addDeliveries) {
       deliveriesById[d.id] = d;
     }
+    for (final e in addEvents) {
+      final duplicate = eventsById.values.any(
+        (existing) =>
+            existing.idempotencyKey == e.idempotencyKey ||
+            (existing.occurrenceId == e.occurrenceId &&
+                existing.type == e.type),
+      );
+      if (!duplicate) {
+        eventsById[e.id] = e;
+      }
+    }
+    followUpIds.addAll(markFollowUpOccurrenceIds);
   }
 }
 
 /// Behaves like the OS: one pending notification per id.
 final class FakeReminderScheduler implements ReminderScheduler {
-  FakeReminderScheduler({this.allowed = true, this.grantOnRequest = true});
+  FakeReminderScheduler({
+    this.allowed = true,
+    this.grantOnRequest = true,
+    this.initialLaunchResponse,
+  });
 
   bool allowed;
   bool grantOnRequest;
+  ReminderResponse? initialLaunchResponse;
   var permissionRequests = 0;
   final Map<int, ReminderRequest> pending = {};
+  final StreamController<ReminderResponse> _responses =
+      StreamController<ReminderResponse>.broadcast();
+
+  @override
+  Stream<ReminderResponse> get responses => _responses.stream;
+
+  @override
+  Future<ReminderResponse?> launchResponse() async {
+    final response = initialLaunchResponse;
+    initialLaunchResponse = null;
+    return response;
+  }
+
+  void simulateResponse(ReminderResponse response) => _responses.add(response);
 
   @override
   Future<void> schedule(ReminderRequest request) async =>

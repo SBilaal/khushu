@@ -9,6 +9,7 @@ import '../../schedule/presentation/schedule_providers.dart';
 import '../../schedule/presentation/time_format.dart';
 import '../domain/prayer_action_plan.dart';
 import 'plan_providers.dart';
+import 'rule_format.dart';
 
 /// Choose prayers, a time rule for each, and how long the plan lasts.
 class PlanScreen extends ConsumerStatefulWidget {
@@ -290,16 +291,3 @@ class _PrayerRuleTile extends StatelessWidget {
     );
   }
 }
-
-/// For example `At the calculated start` or `10 min after the start`.
-String describeOffsetRule(int minutes) => switch (minutes) {
-  0 => 'At the calculated start',
-  > 0 => '$minutes min after the start',
-  _ => '${-minutes} min before the start',
-};
-
-String describeFixedRule(PrayerCustomRule rule) => switch (rule) {
-  FixedTimeRule(:final hour, :final minute) =>
-    '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}',
-  OffsetRule(:final minutes) => describeOffsetRule(minutes),
-};

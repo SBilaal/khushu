@@ -48,6 +48,7 @@ Widget khushuTestApp({
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
   DateTime? now,
+  DateTime Function()? clock,
   ThemeMode themeMode = ThemeMode.light,
 }) {
   final plans = planStore ?? InMemoryPlanStore();
@@ -59,7 +60,7 @@ Widget khushuTestApp({
       cityDirectoryProvider.overrideWithValue(
         directory ?? const ListCityDirectory(testCities),
       ),
-      clockProvider.overrideWithValue(() => now ?? testNow),
+      clockProvider.overrideWithValue(clock ?? () => now ?? testNow),
       actionPlanRepositoryProvider.overrideWithValue(plans),
       occurrenceStoreProvider.overrideWithValue(plans),
       reminderSchedulerProvider.overrideWithValue(
@@ -76,6 +77,8 @@ Future<void> pumpKhushu(
   PrayerTimesProfileRepository? repository,
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
+  DateTime? now,
+  DateTime Function()? clock,
   ThemeMode themeMode = ThemeMode.light,
 }) async {
   await tester.pumpWidget(
@@ -83,6 +86,8 @@ Future<void> pumpKhushu(
       repository: repository,
       planStore: planStore,
       reminders: reminders,
+      now: now,
+      clock: clock,
       themeMode: themeMode,
     ),
   );

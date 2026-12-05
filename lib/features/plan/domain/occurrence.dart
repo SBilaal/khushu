@@ -111,8 +111,8 @@ final class OccurrenceSnapshot {
   };
 }
 
-/// What a scheduled delivery is for. The arrival flow adds more triggers.
-enum DeliveryTrigger { arrival }
+/// What a scheduled delivery is for.
+enum DeliveryTrigger { arrival, followUp, completionPrompt }
 
 /// Local bookkeeping for one piece of OS work, so it can be cancelled or
 /// rebuilt later.

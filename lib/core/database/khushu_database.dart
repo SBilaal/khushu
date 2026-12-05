@@ -52,6 +52,39 @@ class ScheduledDeliveries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Immutable voluntary check-in events recorded for occurrences.
+@DataClassName('StoredCheckInEvent')
+class CheckInEvents extends Table {
+  TextColumn get id => text()();
+  TextColumn get occurrenceId => text()();
+  TextColumn get type => text()();
+  TextColumn get idempotencyKey => text().unique()();
+
+  /// ISO-8601 UTC.
+  TextColumn get recordedAt => text()();
+  TextColumn get payload => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {occurrenceId, type},
+  ];
+}
+
+/// Occurrence IDs that have already used their single 5-minute follow-up.
+@DataClassName('StoredOccurrenceFollowUp')
+class OccurrenceFollowUps extends Table {
+  TextColumn get occurrenceId => text()();
+
+  /// ISO-8601 UTC.
+  TextColumn get scheduledAt => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {occurrenceId};
+}
+
 /// The encrypted local source of truth. Open it with
 /// `openEncryptedDatabase` so it is never created unencrypted.
 @DriftDatabase(
@@ -60,6 +93,8 @@ class ScheduledDeliveries extends Table {
     ActionPlans,
     OccurrenceSnapshots,
     ScheduledDeliveries,
+    CheckInEvents,
+    OccurrenceFollowUps,
   ],
 )
 class KhushuDatabase extends _$KhushuDatabase {
@@ -69,7 +104,7 @@ class KhushuDatabase extends _$KhushuDatabase {
   static const activePlanId = 1;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -78,6 +113,10 @@ class KhushuDatabase extends _$KhushuDatabase {
         await m.createTable(actionPlans);
         await m.createTable(occurrenceSnapshots);
         await m.createTable(scheduledDeliveries);
+      }
+      if (from < 3) {
+        await m.createTable(checkInEvents);
+        await m.createTable(occurrenceFollowUps);
       }
     },
   );

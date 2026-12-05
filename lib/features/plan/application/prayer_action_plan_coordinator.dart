@@ -1,4 +1,7 @@
+import '../../schedule/domain/daily_schedule.dart';
 import '../../schedule/domain/ports.dart';
+import '../domain/arrival.dart';
+import '../domain/check_in.dart';
 import '../domain/occurrence.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
@@ -30,7 +33,8 @@ final class PlanStatus {
 }
 
 /// Application flow for the personal action plan: arm, change or turn off a
-/// plan, and keep the scheduled reminders in step with the plan and profile.
+/// plan, keep scheduled reminders in step with the plan and profile, and drive
+/// the arrival check-in state machine and factual habit history.
 /// Plain Dart; storage, notifications and the clock are adapters.
 final class PrayerActionPlanCoordinator {
   PrayerActionPlanCoordinator({
@@ -50,6 +54,8 @@ final class PrayerActionPlanCoordinator {
        _zones = zones,
        _clock = clock,
        _newId = newId;
+
+  static const followUpDelay = Duration(minutes: 5);
 
   final PrayerTimesProfileRepository _profiles;
   final ActionPlanRepository _plans;
@@ -102,66 +108,130 @@ final class PrayerActionPlanCoordinator {
     final profile = await _profiles.load();
     final snapshots = await _occurrences.snapshots();
     final deliveries = await _occurrences.deliveries();
+    final events = await _occurrences.events();
+    final followUpIds = await _occurrences.followUpOccurrenceIds();
+
+    final snapshotsById = <String, OccurrenceSnapshot>{
+      for (final s in snapshots) s.id: s,
+    };
+    final snapshotIdsWithEvents = {for (final e in events) e.occurrenceId};
+    final prayedSnapshotIds = {
+      for (final e in events)
+        if (e.type == CheckInEventType.prayed) e.occurrenceId,
+    };
+    final preparingSnapshotIds = {
+      for (final e in events)
+        if (e.type == CheckInEventType.preparing) e.occurrenceId,
+    };
+    final handledDayPrayers = <(Prayer, LocalDate)>{
+      for (final e in events) (e.prayer, e.localDate),
+      for (final id in followUpIds)
+        if (snapshotsById[id] case final s?) (s.prayer, s.localDate),
+    };
 
     final List<PlannedOccurrence> planned = plan == null || profile == null
         ? const []
-        : _planner.upcoming(profile: profile, plan: plan, now: now);
+        : _planner
+              .upcoming(profile: profile, plan: plan, now: now)
+              .where(
+                (o) => !handledDayPrayers.contains((o.prayer, o.localDate)),
+              )
+              .toList();
 
-    final keep = <OccurrenceSnapshot>[];
+    final keepSnapshots = <OccurrenceSnapshot>[];
     final addSnapshots = <OccurrenceSnapshot>[];
+    final wanted = <UpcomingReminder>[];
+
     for (final occurrence in planned) {
       final existing = snapshots
           .where((s) => s.matches(occurrence, profile!))
           .firstOrNull;
+      final OccurrenceSnapshot snapshot;
       if (existing != null) {
-        keep.add(existing);
+        snapshot = existing;
       } else {
-        final snapshot = OccurrenceSnapshot(
+        snapshot = OccurrenceSnapshot(
           id: _newId(),
           occurrence: occurrence,
           profile: profile!,
           createdAt: now,
         );
-        keep.add(snapshot);
         addSnapshots.add(snapshot);
+      }
+      keepSnapshots.add(snapshot);
+
+      if (!followUpIds.contains(snapshot.id) &&
+          !snapshotIdsWithEvents.contains(snapshot.id)) {
+        wanted.add((
+          occurrence: snapshot,
+          delivery: ScheduledDelivery(
+            id: ScheduledDelivery.idFor(
+              occurrenceId: snapshot.id,
+              planRevision: plan!.revision,
+              trigger: DeliveryTrigger.arrival,
+            ),
+            occurrenceId: snapshot.id,
+            trigger: DeliveryTrigger.arrival,
+            at: snapshot.actionAt,
+          ),
+        ));
       }
     }
 
-    final wanted = [
-      for (final snapshot in keep)
-        ScheduledDelivery(
-          id: ScheduledDelivery.idFor(
-            occurrenceId: snapshot.id,
-            planRevision: plan!.revision,
-            trigger: DeliveryTrigger.arrival,
+    for (final s in addSnapshots) {
+      snapshotsById[s.id] = s;
+    }
+
+    if (plan != null) {
+      for (final delivery in deliveries) {
+        if (!delivery.at.isAfter(now)) continue;
+        final snapshot = snapshotsById[delivery.occurrenceId];
+        if (snapshot == null) continue;
+        final shouldPreserve = switch (delivery.trigger) {
+          DeliveryTrigger.arrival => false,
+          DeliveryTrigger.followUp =>
+            !prayedSnapshotIds.contains(delivery.occurrenceId) &&
+                !preparingSnapshotIds.contains(delivery.occurrenceId),
+          DeliveryTrigger.completionPrompt => !prayedSnapshotIds.contains(
+            delivery.occurrenceId,
           ),
-          occurrenceId: snapshot.id,
-          trigger: DeliveryTrigger.arrival,
-          at: snapshot.actionAt,
-        ),
-    ];
-    final wantedIds = {for (final d in wanted) d.id};
+        };
+        if (shouldPreserve) {
+          wanted.add((occurrence: snapshot, delivery: delivery));
+          keepSnapshots.add(snapshot);
+        }
+      }
+    }
+
+    wanted.sort((a, b) => a.delivery.at.compareTo(b.delivery.at));
+
+    final wantedDeliveries = [for (final item in wanted) item.delivery];
+    final wantedIds = {for (final d in wantedDeliveries) d.id};
     final stale = deliveries.where((d) => !wantedIds.contains(d.id)).toList();
     for (final delivery in stale) {
       await _reminders.cancel(delivery.id);
     }
     // Scheduling an existing id replaces it, so re-issuing everything also
     // restores reminders the OS dropped.
-    for (final (i, delivery) in wanted.indexed) {
-      await _reminders.schedule(_request(delivery, keep[i]));
+    for (final item in wanted) {
+      await _reminders.schedule(_request(item.delivery, item.occurrence));
     }
 
-    final keptIds = {for (final s in keep) s.id};
+    final keptIds = {for (final s in keepSnapshots) s.id};
     await _occurrences.apply(
       addSnapshots: addSnapshots,
-      // Future occurrences that are no longer planned were superseded by a
-      // change; past ones stay as history.
+      // Future occurrences without check-ins or follow-ups that are no longer
+      // planned were superseded by a change; past or acted ones stay as history.
       removeSnapshotIds: [
         for (final s in snapshots)
-          if (!keptIds.contains(s.id) && s.actionAt.isAfter(now)) s.id,
+          if (!keptIds.contains(s.id) &&
+              s.actionAt.isAfter(now) &&
+              !snapshotIdsWithEvents.contains(s.id) &&
+              !followUpIds.contains(s.id))
+            s.id,
       ],
       addDeliveries: [
-        for (final d in wanted)
+        for (final d in wantedDeliveries)
           if (!deliveries.any((existing) => existing.id == d.id)) d,
       ],
       removeDeliveryIds: [for (final d in stale) d.id],
@@ -169,11 +239,340 @@ final class PrayerActionPlanCoordinator {
 
     return PlanStatus(
       plan: plan,
-      upcoming: [
-        for (final (i, delivery) in wanted.indexed)
-          (occurrence: keep[i], delivery: delivery),
-      ],
+      upcoming: wanted,
       notificationsAllowed: await _reminders.notificationsAllowed(),
+    );
+  }
+
+  /// Dispatches an arrival action from a notification or arrival screen.
+  Future<ArrivalActionResult> handleArrivalAction({
+    required String occurrenceId,
+    required ArrivalAction action,
+    String? idempotencyKey,
+  }) => switch (action) {
+    ArrivalAction.beginPreparation => beginPreparation(
+      occurrenceId,
+      idempotencyKey: idempotencyKey,
+    ),
+    ArrivalAction.prayed => recordPrayed(
+      occurrenceId,
+      idempotencyKey: idempotencyKey,
+    ),
+    ArrivalAction.remindInFiveMinutes => remindInFiveMinutes(occurrenceId),
+  };
+
+  /// Records a voluntary `preparing` event without opening a guided-prayer
+  /// screen, cancels arrival/follow-up reminders, and schedules one completion
+  /// prompt after the configured delay.
+  Future<ArrivalActionResult> beginPreparation(
+    String occurrenceId, {
+    String? idempotencyKey,
+  }) async {
+    final now = _now;
+    final snapshots = await _occurrences.snapshots();
+    final snapshot = snapshots.where((s) => s.id == occurrenceId).firstOrNull;
+    if (snapshot == null) {
+      return const ArrivalActionResult(
+        outcome: ArrivalActionOutcome.occurrenceNotFound,
+      );
+    }
+
+    final events = await _occurrences.events();
+    if (idempotencyKey != null) {
+      final byKey = events
+          .where((e) => e.idempotencyKey == idempotencyKey)
+          .firstOrNull;
+      if (byKey != null) {
+        return ArrivalActionResult(
+          outcome: ArrivalActionOutcome.alreadyRecorded,
+          event: byKey,
+        );
+      }
+    }
+
+    final occurrenceEvents = events
+        .where((e) => e.occurrenceId == occurrenceId)
+        .toList();
+    final prayed = occurrenceEvents
+        .where((e) => e.type == CheckInEventType.prayed)
+        .firstOrNull;
+    if (prayed != null) {
+      return ArrivalActionResult(
+        outcome: ArrivalActionOutcome.alreadyTerminal,
+        event: prayed,
+      );
+    }
+    final existingPreparing = occurrenceEvents
+        .where((e) => e.type == CheckInEventType.preparing)
+        .firstOrNull;
+    if (existingPreparing != null) {
+      final deliveries = await _occurrences.deliveries();
+      final strayIds = [
+        for (final d in deliveries)
+          if (d.occurrenceId == occurrenceId &&
+              d.trigger != DeliveryTrigger.completionPrompt)
+            d.id,
+      ];
+      if (strayIds.isNotEmpty) {
+        for (final id in strayIds) {
+          await _reminders.cancel(id);
+        }
+        await _occurrences.apply(removeDeliveryIds: strayIds);
+      }
+      return ArrivalActionResult(
+        outcome: ArrivalActionOutcome.alreadyRecorded,
+        event: existingPreparing,
+        cancelledDeliveryIds: strayIds,
+      );
+    }
+
+    final plan = await _plans.loadPlan();
+    final delayMinutes =
+        plan?.completionDelayMinutes ??
+        PrayerActionPlan.defaultCompletionDelayMinutes;
+    final completionDelivery = ScheduledDelivery(
+      id: ScheduledDelivery.idFor(
+        occurrenceId: snapshot.id,
+        planRevision: plan?.revision ?? 0,
+        trigger: DeliveryTrigger.completionPrompt,
+      ),
+      occurrenceId: snapshot.id,
+      trigger: DeliveryTrigger.completionPrompt,
+      at: now.add(Duration(minutes: delayMinutes)),
+    );
+
+    final deliveries = await _occurrences.deliveries();
+    final toCancel = deliveries
+        .where(
+          (d) =>
+              d.occurrenceId == occurrenceId && d.id != completionDelivery.id,
+        )
+        .toList();
+    final cancelledIds = [for (final d in toCancel) d.id];
+    for (final id in cancelledIds) {
+      await _reminders.cancel(id);
+    }
+    await _reminders.schedule(_request(completionDelivery, snapshot));
+
+    final event = CheckInEvent(
+      id: _newId(),
+      occurrenceId: snapshot.id,
+      prayer: snapshot.prayer,
+      localDate: snapshot.localDate,
+      timeZone: snapshot.occurrence.timeZone,
+      type: CheckInEventType.preparing,
+      recordedAt: now,
+      idempotencyKey: idempotencyKey ?? '$occurrenceId:preparing',
+      timing: null,
+      planAdherence: PlanAdherence.classify(
+        recordedAt: now,
+        plannedAt: snapshot.actionAt,
+      ),
+    );
+
+    await _occurrences.apply(
+      addEvents: [event],
+      addDeliveries: [completionDelivery],
+      removeDeliveryIds: cancelledIds,
+    );
+
+    return ArrivalActionResult(
+      outcome: ArrivalActionOutcome.recorded,
+      event: event,
+      scheduledDelivery: completionDelivery,
+      cancelledDeliveryIds: cancelledIds,
+    );
+  }
+
+  /// Records a terminal voluntary `prayed` check-in using the occurrence's
+  /// saved snapshot window and cancels all remaining deliveries for it.
+  Future<ArrivalActionResult> recordPrayed(
+    String occurrenceId, {
+    String? idempotencyKey,
+  }) async {
+    final now = _now;
+    final snapshots = await _occurrences.snapshots();
+    final snapshot = snapshots.where((s) => s.id == occurrenceId).firstOrNull;
+    if (snapshot == null) {
+      return const ArrivalActionResult(
+        outcome: ArrivalActionOutcome.occurrenceNotFound,
+      );
+    }
+
+    final events = await _occurrences.events();
+    final deliveries = await _occurrences.deliveries();
+    final toCancel = deliveries
+        .where((d) => d.occurrenceId == occurrenceId)
+        .toList();
+    final cancelledIds = [for (final d in toCancel) d.id];
+
+    final existingByKey = idempotencyKey == null
+        ? null
+        : events.where((e) => e.idempotencyKey == idempotencyKey).firstOrNull;
+    final existingPrayed = events
+        .where(
+          (e) =>
+              e.occurrenceId == occurrenceId &&
+              e.type == CheckInEventType.prayed,
+        )
+        .firstOrNull;
+    final existing = existingByKey ?? existingPrayed;
+    if (existing != null) {
+      if (cancelledIds.isNotEmpty) {
+        for (final id in cancelledIds) {
+          await _reminders.cancel(id);
+        }
+        await _occurrences.apply(removeDeliveryIds: cancelledIds);
+      }
+      return ArrivalActionResult(
+        outcome: ArrivalActionOutcome.alreadyRecorded,
+        event: existing,
+        cancelledDeliveryIds: cancelledIds,
+      );
+    }
+
+    for (final id in cancelledIds) {
+      await _reminders.cancel(id);
+    }
+
+    final event = CheckInEvent(
+      id: _newId(),
+      occurrenceId: snapshot.id,
+      prayer: snapshot.prayer,
+      localDate: snapshot.localDate,
+      timeZone: snapshot.occurrence.timeZone,
+      type: CheckInEventType.prayed,
+      recordedAt: now,
+      idempotencyKey: idempotencyKey ?? '$occurrenceId:prayed',
+      timing: PrayerTiming.classify(
+        recordedAt: now,
+        windowStart: snapshot.occurrence.calculatedStart,
+        windowEnd: snapshot.occurrence.windowEnd,
+      ),
+      planAdherence: PlanAdherence.classify(
+        recordedAt: now,
+        plannedAt: snapshot.actionAt,
+      ),
+    );
+
+    await _occurrences.apply(
+      addEvents: [event],
+      removeDeliveryIds: cancelledIds,
+    );
+
+    return ArrivalActionResult(
+      outcome: ArrivalActionOutcome.recorded,
+      event: event,
+      cancelledDeliveryIds: cancelledIds,
+    );
+  }
+
+  /// Schedules the single five-minute follow-up for [occurrenceId] if one has
+  /// not already been used and the occurrence is still unresolved.
+  Future<ArrivalActionResult> remindInFiveMinutes(String occurrenceId) async {
+    final now = _now;
+    final snapshots = await _occurrences.snapshots();
+    final snapshot = snapshots.where((s) => s.id == occurrenceId).firstOrNull;
+    if (snapshot == null) {
+      return const ArrivalActionResult(
+        outcome: ArrivalActionOutcome.occurrenceNotFound,
+      );
+    }
+
+    final events = await _occurrences.events();
+    final existingEvent = events
+        .where((e) => e.occurrenceId == occurrenceId)
+        .firstOrNull;
+    if (existingEvent != null) {
+      return ArrivalActionResult(
+        outcome: ArrivalActionOutcome.alreadyTerminal,
+        event: existingEvent,
+      );
+    }
+
+    final followUpIds = await _occurrences.followUpOccurrenceIds();
+    if (followUpIds.contains(occurrenceId)) {
+      return const ArrivalActionResult(
+        outcome: ArrivalActionOutcome.followUpAlreadyUsed,
+      );
+    }
+
+    final plan = await _plans.loadPlan();
+    final followUpDelivery = ScheduledDelivery(
+      id: ScheduledDelivery.idFor(
+        occurrenceId: snapshot.id,
+        planRevision: plan?.revision ?? 0,
+        trigger: DeliveryTrigger.followUp,
+      ),
+      occurrenceId: snapshot.id,
+      trigger: DeliveryTrigger.followUp,
+      at: now.add(followUpDelay),
+    );
+
+    final deliveries = await _occurrences.deliveries();
+    final toCancel = deliveries
+        .where(
+          (d) => d.occurrenceId == occurrenceId && d.id != followUpDelivery.id,
+        )
+        .toList();
+    final cancelledIds = [for (final d in toCancel) d.id];
+    for (final id in cancelledIds) {
+      await _reminders.cancel(id);
+    }
+    await _reminders.schedule(_request(followUpDelivery, snapshot));
+
+    await _occurrences.apply(
+      addDeliveries: [followUpDelivery],
+      removeDeliveryIds: cancelledIds,
+      markFollowUpOccurrenceIds: [occurrenceId],
+    );
+
+    return ArrivalActionResult(
+      outcome: ArrivalActionOutcome.followUpScheduled,
+      scheduledDelivery: followUpDelivery,
+      cancelledDeliveryIds: cancelledIds,
+    );
+  }
+
+  /// Current arrival state for [occurrenceId], or null when the snapshot does
+  /// not exist.
+  Future<ArrivalPrompt?> arrivalPrompt(String occurrenceId) async {
+    final now = _now;
+    final snapshots = await _occurrences.snapshots();
+    final snapshot = snapshots.where((s) => s.id == occurrenceId).firstOrNull;
+    if (snapshot == null) return null;
+
+    final plan = await _plans.loadPlan();
+    final events = await _occurrences.events();
+    final followUpIds = await _occurrences.followUpOccurrenceIds();
+    final entry = HabitOccurrenceEntry.fromSnapshot(
+      snapshot: snapshot,
+      events: events,
+      followUpUsed: followUpIds.contains(occurrenceId),
+    );
+    return ArrivalPrompt.fromEntry(
+      entry,
+      canScheduleFollowUpWork:
+          plan != null && now.isBefore(snapshot.occurrence.windowEnd),
+    );
+  }
+
+  /// Projects factual habit history from immutable snapshots and check-ins.
+  Future<HabitHistory> habitHistory() async {
+    final now = _now;
+    final profile = await _profiles.load();
+    final snapshots = await _occurrences.snapshots();
+    final events = await _occurrences.events();
+    final followUpIds = await _occurrences.followUpOccurrenceIds();
+    final referenceDate = profile == null
+        ? LocalDate(now.year, now.month, now.day)
+        : _zones.localDate(profile.timeZone, now);
+    return HabitHistory.project(
+      snapshots: snapshots,
+      events: events,
+      followUpUsedIds: followUpIds,
+      now: now,
+      referenceDate: referenceDate,
     );
   }
 
@@ -187,13 +586,29 @@ final class PrayerActionPlanCoordinator {
     );
     final hh = start.hour.toString().padLeft(2, '0');
     final mm = start.minute.toString().padLeft(2, '0');
+    final prayerLabel = snapshot.prayer.label;
+    final (title, body) = switch (delivery.trigger) {
+      DeliveryTrigger.arrival => (
+        '$prayerLabel reminder',
+        'Your planned time for $prayerLabel. Calculated start $hh:$mm.',
+      ),
+      DeliveryTrigger.followUp => (
+        '$prayerLabel follow-up',
+        'Five-minute reminder for $prayerLabel. Calculated start $hh:$mm.',
+      ),
+      DeliveryTrigger.completionPrompt => (
+        '$prayerLabel check-in',
+        'Have you prayed $prayerLabel? You can record a voluntary check-in.',
+      ),
+    };
     return ReminderRequest(
       id: delivery.id,
+      occurrenceId: snapshot.id,
+      trigger: delivery.trigger,
       at: delivery.at,
-      title: '${snapshot.prayer.label} reminder',
-      body:
-          'Your planned time for ${snapshot.prayer.label}. '
-          'Calculated start $hh:$mm.',
+      title: title,
+      body: body,
+      actions: delivery.trigger.actions,
     );
   }
 }

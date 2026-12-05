@@ -3,12 +3,13 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/khushu_database.dart';
+import '../domain/check_in.dart';
 import '../domain/occurrence.dart';
 import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
 
-/// Stores the plan, occurrence snapshots and deliveries in the encrypted
-/// local database.
+/// Stores the plan, occurrence snapshots, deliveries, check-in events, and
+/// follow-up markers in the encrypted local database.
 final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
   DriftPlanStore(this._db, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -62,11 +63,25 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
   ];
 
   @override
+  Future<List<CheckInEvent>> events() async => [
+    for (final row in await _db.select(_db.checkInEvents).get())
+      CheckInEvent.fromJson(_decode(row.payload)),
+  ];
+
+  @override
+  Future<Set<String>> followUpOccurrenceIds() async => {
+    for (final row in await _db.select(_db.occurrenceFollowUps).get())
+      row.occurrenceId,
+  };
+
+  @override
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
     List<String> removeSnapshotIds = const [],
     List<ScheduledDelivery> addDeliveries = const [],
     List<int> removeDeliveryIds = const [],
+    List<CheckInEvent> addEvents = const [],
+    List<String> markFollowUpOccurrenceIds = const [],
   }) => _db.transaction(() async {
     if (removeDeliveryIds.isNotEmpty) {
       await (_db.delete(
@@ -78,6 +93,7 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
         _db.occurrenceSnapshots,
       )..where((s) => s.id.isIn(removeSnapshotIds))).go();
     }
+    final nowIso = _clock().toUtc().toIso8601String();
     await _db.batch((batch) {
       batch.insertAllOnConflictUpdate(_db.occurrenceSnapshots, [
         for (final s in addSnapshots)
@@ -97,6 +113,28 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
             at: d.at.toIso8601String(),
           ),
       ]);
+      if (addEvents.isNotEmpty) {
+        batch.insertAll(_db.checkInEvents, [
+          for (final e in addEvents)
+            CheckInEventsCompanion.insert(
+              id: e.id,
+              occurrenceId: e.occurrenceId,
+              type: e.type.name,
+              idempotencyKey: e.idempotencyKey,
+              recordedAt: e.recordedAt.toIso8601String(),
+              payload: jsonEncode(e.toJson()),
+            ),
+        ], mode: InsertMode.insertOrIgnore);
+      }
+      if (markFollowUpOccurrenceIds.isNotEmpty) {
+        batch.insertAll(_db.occurrenceFollowUps, [
+          for (final id in markFollowUpOccurrenceIds)
+            OccurrenceFollowUpsCompanion.insert(
+              occurrenceId: id,
+              scheduledAt: nowIso,
+            ),
+        ], mode: InsertMode.insertOrIgnore);
+      }
     });
   });
 }

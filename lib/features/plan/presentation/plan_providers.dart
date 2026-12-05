@@ -3,6 +3,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../schedule/presentation/schedule_providers.dart';
 import '../application/prayer_action_plan_coordinator.dart';
+import '../domain/arrival.dart';
+import '../domain/check_in.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
 
@@ -42,3 +44,28 @@ final planStatusProvider = FutureProvider<PlanStatus>((ref) async {
   await ref.watch(todayScheduleProvider.future);
   return ref.watch(planCoordinatorProvider).rebuild();
 }, retry: (retryCount, error) => null);
+
+/// Factual habit history projected from immutable snapshots and check-in events.
+final habitHistoryProvider = FutureProvider<HabitHistory>((ref) async {
+  await ref.watch(planStatusProvider.future);
+  return ref.watch(planCoordinatorProvider).habitHistory();
+}, retry: (retryCount, error) => null);
+
+/// Arrival prompt state for a single occurrence snapshot.
+final arrivalPromptProvider = FutureProvider.family<ArrivalPrompt?, String>((
+  ref,
+  occurrenceId,
+) async {
+  await ref.watch(planStatusProvider.future);
+  return ref.watch(planCoordinatorProvider).arrivalPrompt(occurrenceId);
+}, retry: (retryCount, error) => null);
+
+/// Refreshes plan status, habit history, and an optional arrival prompt after
+/// an action mutates local state.
+void invalidatePlanAndHistory(WidgetRef ref, [String? occurrenceId]) {
+  ref.invalidate(planStatusProvider);
+  ref.invalidate(habitHistoryProvider);
+  if (occurrenceId != null) {
+    ref.invalidate(arrivalPromptProvider(occurrenceId));
+  }
+}

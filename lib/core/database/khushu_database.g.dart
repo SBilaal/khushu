@@ -1113,6 +1113,676 @@ class ScheduledDeliveriesCompanion extends UpdateCompanion<StoredDelivery> {
   }
 }
 
+class $CheckInEventsTable extends CheckInEvents
+    with TableInfo<$CheckInEventsTable, StoredCheckInEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CheckInEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _occurrenceIdMeta = const VerificationMeta(
+    'occurrenceId',
+  );
+  @override
+  late final GeneratedColumn<String> occurrenceId = GeneratedColumn<String>(
+    'occurrence_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idempotencyKeyMeta = const VerificationMeta(
+    'idempotencyKey',
+  );
+  @override
+  late final GeneratedColumn<String> idempotencyKey = GeneratedColumn<String>(
+    'idempotency_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _recordedAtMeta = const VerificationMeta(
+    'recordedAt',
+  );
+  @override
+  late final GeneratedColumn<String> recordedAt = GeneratedColumn<String>(
+    'recorded_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    occurrenceId,
+    type,
+    idempotencyKey,
+    recordedAt,
+    payload,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'check_in_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StoredCheckInEvent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('occurrence_id')) {
+      context.handle(
+        _occurrenceIdMeta,
+        occurrenceId.isAcceptableOrUnknown(
+          data['occurrence_id']!,
+          _occurrenceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_occurrenceIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('idempotency_key')) {
+      context.handle(
+        _idempotencyKeyMeta,
+        idempotencyKey.isAcceptableOrUnknown(
+          data['idempotency_key']!,
+          _idempotencyKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_idempotencyKeyMeta);
+    }
+    if (data.containsKey('recorded_at')) {
+      context.handle(
+        _recordedAtMeta,
+        recordedAt.isAcceptableOrUnknown(data['recorded_at']!, _recordedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordedAtMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {occurrenceId, type},
+  ];
+  @override
+  StoredCheckInEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StoredCheckInEvent(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      occurrenceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}occurrence_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      idempotencyKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}idempotency_key'],
+      )!,
+      recordedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recorded_at'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+    );
+  }
+
+  @override
+  $CheckInEventsTable createAlias(String alias) {
+    return $CheckInEventsTable(attachedDatabase, alias);
+  }
+}
+
+class StoredCheckInEvent extends DataClass
+    implements Insertable<StoredCheckInEvent> {
+  final String id;
+  final String occurrenceId;
+  final String type;
+  final String idempotencyKey;
+
+  /// ISO-8601 UTC.
+  final String recordedAt;
+  final String payload;
+  const StoredCheckInEvent({
+    required this.id,
+    required this.occurrenceId,
+    required this.type,
+    required this.idempotencyKey,
+    required this.recordedAt,
+    required this.payload,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['occurrence_id'] = Variable<String>(occurrenceId);
+    map['type'] = Variable<String>(type);
+    map['idempotency_key'] = Variable<String>(idempotencyKey);
+    map['recorded_at'] = Variable<String>(recordedAt);
+    map['payload'] = Variable<String>(payload);
+    return map;
+  }
+
+  CheckInEventsCompanion toCompanion(bool nullToAbsent) {
+    return CheckInEventsCompanion(
+      id: Value(id),
+      occurrenceId: Value(occurrenceId),
+      type: Value(type),
+      idempotencyKey: Value(idempotencyKey),
+      recordedAt: Value(recordedAt),
+      payload: Value(payload),
+    );
+  }
+
+  factory StoredCheckInEvent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StoredCheckInEvent(
+      id: serializer.fromJson<String>(json['id']),
+      occurrenceId: serializer.fromJson<String>(json['occurrenceId']),
+      type: serializer.fromJson<String>(json['type']),
+      idempotencyKey: serializer.fromJson<String>(json['idempotencyKey']),
+      recordedAt: serializer.fromJson<String>(json['recordedAt']),
+      payload: serializer.fromJson<String>(json['payload']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'occurrenceId': serializer.toJson<String>(occurrenceId),
+      'type': serializer.toJson<String>(type),
+      'idempotencyKey': serializer.toJson<String>(idempotencyKey),
+      'recordedAt': serializer.toJson<String>(recordedAt),
+      'payload': serializer.toJson<String>(payload),
+    };
+  }
+
+  StoredCheckInEvent copyWith({
+    String? id,
+    String? occurrenceId,
+    String? type,
+    String? idempotencyKey,
+    String? recordedAt,
+    String? payload,
+  }) => StoredCheckInEvent(
+    id: id ?? this.id,
+    occurrenceId: occurrenceId ?? this.occurrenceId,
+    type: type ?? this.type,
+    idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+    recordedAt: recordedAt ?? this.recordedAt,
+    payload: payload ?? this.payload,
+  );
+  StoredCheckInEvent copyWithCompanion(CheckInEventsCompanion data) {
+    return StoredCheckInEvent(
+      id: data.id.present ? data.id.value : this.id,
+      occurrenceId: data.occurrenceId.present
+          ? data.occurrenceId.value
+          : this.occurrenceId,
+      type: data.type.present ? data.type.value : this.type,
+      idempotencyKey: data.idempotencyKey.present
+          ? data.idempotencyKey.value
+          : this.idempotencyKey,
+      recordedAt: data.recordedAt.present
+          ? data.recordedAt.value
+          : this.recordedAt,
+      payload: data.payload.present ? data.payload.value : this.payload,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StoredCheckInEvent(')
+          ..write('id: $id, ')
+          ..write('occurrenceId: $occurrenceId, ')
+          ..write('type: $type, ')
+          ..write('idempotencyKey: $idempotencyKey, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, occurrenceId, type, idempotencyKey, recordedAt, payload);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StoredCheckInEvent &&
+          other.id == this.id &&
+          other.occurrenceId == this.occurrenceId &&
+          other.type == this.type &&
+          other.idempotencyKey == this.idempotencyKey &&
+          other.recordedAt == this.recordedAt &&
+          other.payload == this.payload);
+}
+
+class CheckInEventsCompanion extends UpdateCompanion<StoredCheckInEvent> {
+  final Value<String> id;
+  final Value<String> occurrenceId;
+  final Value<String> type;
+  final Value<String> idempotencyKey;
+  final Value<String> recordedAt;
+  final Value<String> payload;
+  final Value<int> rowid;
+  const CheckInEventsCompanion({
+    this.id = const Value.absent(),
+    this.occurrenceId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.idempotencyKey = const Value.absent(),
+    this.recordedAt = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CheckInEventsCompanion.insert({
+    required String id,
+    required String occurrenceId,
+    required String type,
+    required String idempotencyKey,
+    required String recordedAt,
+    required String payload,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       occurrenceId = Value(occurrenceId),
+       type = Value(type),
+       idempotencyKey = Value(idempotencyKey),
+       recordedAt = Value(recordedAt),
+       payload = Value(payload);
+  static Insertable<StoredCheckInEvent> custom({
+    Expression<String>? id,
+    Expression<String>? occurrenceId,
+    Expression<String>? type,
+    Expression<String>? idempotencyKey,
+    Expression<String>? recordedAt,
+    Expression<String>? payload,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (occurrenceId != null) 'occurrence_id': occurrenceId,
+      if (type != null) 'type': type,
+      if (idempotencyKey != null) 'idempotency_key': idempotencyKey,
+      if (recordedAt != null) 'recorded_at': recordedAt,
+      if (payload != null) 'payload': payload,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CheckInEventsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? occurrenceId,
+    Value<String>? type,
+    Value<String>? idempotencyKey,
+    Value<String>? recordedAt,
+    Value<String>? payload,
+    Value<int>? rowid,
+  }) {
+    return CheckInEventsCompanion(
+      id: id ?? this.id,
+      occurrenceId: occurrenceId ?? this.occurrenceId,
+      type: type ?? this.type,
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      recordedAt: recordedAt ?? this.recordedAt,
+      payload: payload ?? this.payload,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (occurrenceId.present) {
+      map['occurrence_id'] = Variable<String>(occurrenceId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (idempotencyKey.present) {
+      map['idempotency_key'] = Variable<String>(idempotencyKey.value);
+    }
+    if (recordedAt.present) {
+      map['recorded_at'] = Variable<String>(recordedAt.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CheckInEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('occurrenceId: $occurrenceId, ')
+          ..write('type: $type, ')
+          ..write('idempotencyKey: $idempotencyKey, ')
+          ..write('recordedAt: $recordedAt, ')
+          ..write('payload: $payload, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OccurrenceFollowUpsTable extends OccurrenceFollowUps
+    with TableInfo<$OccurrenceFollowUpsTable, StoredOccurrenceFollowUp> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OccurrenceFollowUpsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _occurrenceIdMeta = const VerificationMeta(
+    'occurrenceId',
+  );
+  @override
+  late final GeneratedColumn<String> occurrenceId = GeneratedColumn<String>(
+    'occurrence_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scheduledAtMeta = const VerificationMeta(
+    'scheduledAt',
+  );
+  @override
+  late final GeneratedColumn<String> scheduledAt = GeneratedColumn<String>(
+    'scheduled_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [occurrenceId, scheduledAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'occurrence_follow_ups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StoredOccurrenceFollowUp> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('occurrence_id')) {
+      context.handle(
+        _occurrenceIdMeta,
+        occurrenceId.isAcceptableOrUnknown(
+          data['occurrence_id']!,
+          _occurrenceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_occurrenceIdMeta);
+    }
+    if (data.containsKey('scheduled_at')) {
+      context.handle(
+        _scheduledAtMeta,
+        scheduledAt.isAcceptableOrUnknown(
+          data['scheduled_at']!,
+          _scheduledAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scheduledAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {occurrenceId};
+  @override
+  StoredOccurrenceFollowUp map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StoredOccurrenceFollowUp(
+      occurrenceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}occurrence_id'],
+      )!,
+      scheduledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scheduled_at'],
+      )!,
+    );
+  }
+
+  @override
+  $OccurrenceFollowUpsTable createAlias(String alias) {
+    return $OccurrenceFollowUpsTable(attachedDatabase, alias);
+  }
+}
+
+class StoredOccurrenceFollowUp extends DataClass
+    implements Insertable<StoredOccurrenceFollowUp> {
+  final String occurrenceId;
+
+  /// ISO-8601 UTC.
+  final String scheduledAt;
+  const StoredOccurrenceFollowUp({
+    required this.occurrenceId,
+    required this.scheduledAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['occurrence_id'] = Variable<String>(occurrenceId);
+    map['scheduled_at'] = Variable<String>(scheduledAt);
+    return map;
+  }
+
+  OccurrenceFollowUpsCompanion toCompanion(bool nullToAbsent) {
+    return OccurrenceFollowUpsCompanion(
+      occurrenceId: Value(occurrenceId),
+      scheduledAt: Value(scheduledAt),
+    );
+  }
+
+  factory StoredOccurrenceFollowUp.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StoredOccurrenceFollowUp(
+      occurrenceId: serializer.fromJson<String>(json['occurrenceId']),
+      scheduledAt: serializer.fromJson<String>(json['scheduledAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'occurrenceId': serializer.toJson<String>(occurrenceId),
+      'scheduledAt': serializer.toJson<String>(scheduledAt),
+    };
+  }
+
+  StoredOccurrenceFollowUp copyWith({
+    String? occurrenceId,
+    String? scheduledAt,
+  }) => StoredOccurrenceFollowUp(
+    occurrenceId: occurrenceId ?? this.occurrenceId,
+    scheduledAt: scheduledAt ?? this.scheduledAt,
+  );
+  StoredOccurrenceFollowUp copyWithCompanion(
+    OccurrenceFollowUpsCompanion data,
+  ) {
+    return StoredOccurrenceFollowUp(
+      occurrenceId: data.occurrenceId.present
+          ? data.occurrenceId.value
+          : this.occurrenceId,
+      scheduledAt: data.scheduledAt.present
+          ? data.scheduledAt.value
+          : this.scheduledAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StoredOccurrenceFollowUp(')
+          ..write('occurrenceId: $occurrenceId, ')
+          ..write('scheduledAt: $scheduledAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(occurrenceId, scheduledAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StoredOccurrenceFollowUp &&
+          other.occurrenceId == this.occurrenceId &&
+          other.scheduledAt == this.scheduledAt);
+}
+
+class OccurrenceFollowUpsCompanion
+    extends UpdateCompanion<StoredOccurrenceFollowUp> {
+  final Value<String> occurrenceId;
+  final Value<String> scheduledAt;
+  final Value<int> rowid;
+  const OccurrenceFollowUpsCompanion({
+    this.occurrenceId = const Value.absent(),
+    this.scheduledAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OccurrenceFollowUpsCompanion.insert({
+    required String occurrenceId,
+    required String scheduledAt,
+    this.rowid = const Value.absent(),
+  }) : occurrenceId = Value(occurrenceId),
+       scheduledAt = Value(scheduledAt);
+  static Insertable<StoredOccurrenceFollowUp> custom({
+    Expression<String>? occurrenceId,
+    Expression<String>? scheduledAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (occurrenceId != null) 'occurrence_id': occurrenceId,
+      if (scheduledAt != null) 'scheduled_at': scheduledAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OccurrenceFollowUpsCompanion copyWith({
+    Value<String>? occurrenceId,
+    Value<String>? scheduledAt,
+    Value<int>? rowid,
+  }) {
+    return OccurrenceFollowUpsCompanion(
+      occurrenceId: occurrenceId ?? this.occurrenceId,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (occurrenceId.present) {
+      map['occurrence_id'] = Variable<String>(occurrenceId.value);
+    }
+    if (scheduledAt.present) {
+      map['scheduled_at'] = Variable<String>(scheduledAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OccurrenceFollowUpsCompanion(')
+          ..write('occurrenceId: $occurrenceId, ')
+          ..write('scheduledAt: $scheduledAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$KhushuDatabase extends GeneratedDatabase {
   _$KhushuDatabase(QueryExecutor e) : super(e);
   $KhushuDatabaseManager get managers => $KhushuDatabaseManager(this);
@@ -1123,6 +1793,9 @@ abstract class _$KhushuDatabase extends GeneratedDatabase {
       $OccurrenceSnapshotsTable(this);
   late final $ScheduledDeliveriesTable scheduledDeliveries =
       $ScheduledDeliveriesTable(this);
+  late final $CheckInEventsTable checkInEvents = $CheckInEventsTable(this);
+  late final $OccurrenceFollowUpsTable occurrenceFollowUps =
+      $OccurrenceFollowUpsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1132,6 +1805,8 @@ abstract class _$KhushuDatabase extends GeneratedDatabase {
     actionPlans,
     occurrenceSnapshots,
     scheduledDeliveries,
+    checkInEvents,
+    occurrenceFollowUps,
   ];
 }
 
@@ -1896,6 +2571,425 @@ typedef $$ScheduledDeliveriesTableProcessedTableManager =
       StoredDelivery,
       PrefetchHooks Function()
     >;
+typedef $$CheckInEventsTableCreateCompanionBuilder =
+    CheckInEventsCompanion Function({
+      required String id,
+      required String occurrenceId,
+      required String type,
+      required String idempotencyKey,
+      required String recordedAt,
+      required String payload,
+      Value<int> rowid,
+    });
+typedef $$CheckInEventsTableUpdateCompanionBuilder =
+    CheckInEventsCompanion Function({
+      Value<String> id,
+      Value<String> occurrenceId,
+      Value<String> type,
+      Value<String> idempotencyKey,
+      Value<String> recordedAt,
+      Value<String> payload,
+      Value<int> rowid,
+    });
+
+class $$CheckInEventsTableFilterComposer
+    extends Composer<_$KhushuDatabase, $CheckInEventsTable> {
+  $$CheckInEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get idempotencyKey => $composableBuilder(
+    column: $table.idempotencyKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CheckInEventsTableOrderingComposer
+    extends Composer<_$KhushuDatabase, $CheckInEventsTable> {
+  $$CheckInEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get idempotencyKey => $composableBuilder(
+    column: $table.idempotencyKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CheckInEventsTableAnnotationComposer
+    extends Composer<_$KhushuDatabase, $CheckInEventsTable> {
+  $$CheckInEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get idempotencyKey => $composableBuilder(
+    column: $table.idempotencyKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+}
+
+class $$CheckInEventsTableTableManager
+    extends
+        RootTableManager<
+          _$KhushuDatabase,
+          $CheckInEventsTable,
+          StoredCheckInEvent,
+          $$CheckInEventsTableFilterComposer,
+          $$CheckInEventsTableOrderingComposer,
+          $$CheckInEventsTableAnnotationComposer,
+          $$CheckInEventsTableCreateCompanionBuilder,
+          $$CheckInEventsTableUpdateCompanionBuilder,
+          (
+            StoredCheckInEvent,
+            BaseReferences<
+              _$KhushuDatabase,
+              $CheckInEventsTable,
+              StoredCheckInEvent
+            >,
+          ),
+          StoredCheckInEvent,
+          PrefetchHooks Function()
+        > {
+  $$CheckInEventsTableTableManager(
+    _$KhushuDatabase db,
+    $CheckInEventsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CheckInEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CheckInEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CheckInEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> occurrenceId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> idempotencyKey = const Value.absent(),
+                Value<String> recordedAt = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CheckInEventsCompanion(
+                id: id,
+                occurrenceId: occurrenceId,
+                type: type,
+                idempotencyKey: idempotencyKey,
+                recordedAt: recordedAt,
+                payload: payload,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String occurrenceId,
+                required String type,
+                required String idempotencyKey,
+                required String recordedAt,
+                required String payload,
+                Value<int> rowid = const Value.absent(),
+              }) => CheckInEventsCompanion.insert(
+                id: id,
+                occurrenceId: occurrenceId,
+                type: type,
+                idempotencyKey: idempotencyKey,
+                recordedAt: recordedAt,
+                payload: payload,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CheckInEventsTable, StoredCheckInEvent>(table),
+                  BaseReferences<
+                    _$KhushuDatabase,
+                    $CheckInEventsTable,
+                    StoredCheckInEvent
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CheckInEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KhushuDatabase,
+      $CheckInEventsTable,
+      StoredCheckInEvent,
+      $$CheckInEventsTableFilterComposer,
+      $$CheckInEventsTableOrderingComposer,
+      $$CheckInEventsTableAnnotationComposer,
+      $$CheckInEventsTableCreateCompanionBuilder,
+      $$CheckInEventsTableUpdateCompanionBuilder,
+      (
+        StoredCheckInEvent,
+        BaseReferences<
+          _$KhushuDatabase,
+          $CheckInEventsTable,
+          StoredCheckInEvent
+        >,
+      ),
+      StoredCheckInEvent,
+      PrefetchHooks Function()
+    >;
+typedef $$OccurrenceFollowUpsTableCreateCompanionBuilder =
+    OccurrenceFollowUpsCompanion Function({
+      required String occurrenceId,
+      required String scheduledAt,
+      Value<int> rowid,
+    });
+typedef $$OccurrenceFollowUpsTableUpdateCompanionBuilder =
+    OccurrenceFollowUpsCompanion Function({
+      Value<String> occurrenceId,
+      Value<String> scheduledAt,
+      Value<int> rowid,
+    });
+
+class $$OccurrenceFollowUpsTableFilterComposer
+    extends Composer<_$KhushuDatabase, $OccurrenceFollowUpsTable> {
+  $$OccurrenceFollowUpsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OccurrenceFollowUpsTableOrderingComposer
+    extends Composer<_$KhushuDatabase, $OccurrenceFollowUpsTable> {
+  $$OccurrenceFollowUpsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OccurrenceFollowUpsTableAnnotationComposer
+    extends Composer<_$KhushuDatabase, $OccurrenceFollowUpsTable> {
+  $$OccurrenceFollowUpsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => column,
+  );
+}
+
+class $$OccurrenceFollowUpsTableTableManager
+    extends
+        RootTableManager<
+          _$KhushuDatabase,
+          $OccurrenceFollowUpsTable,
+          StoredOccurrenceFollowUp,
+          $$OccurrenceFollowUpsTableFilterComposer,
+          $$OccurrenceFollowUpsTableOrderingComposer,
+          $$OccurrenceFollowUpsTableAnnotationComposer,
+          $$OccurrenceFollowUpsTableCreateCompanionBuilder,
+          $$OccurrenceFollowUpsTableUpdateCompanionBuilder,
+          (
+            StoredOccurrenceFollowUp,
+            BaseReferences<
+              _$KhushuDatabase,
+              $OccurrenceFollowUpsTable,
+              StoredOccurrenceFollowUp
+            >,
+          ),
+          StoredOccurrenceFollowUp,
+          PrefetchHooks Function()
+        > {
+  $$OccurrenceFollowUpsTableTableManager(
+    _$KhushuDatabase db,
+    $OccurrenceFollowUpsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OccurrenceFollowUpsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OccurrenceFollowUpsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$OccurrenceFollowUpsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> occurrenceId = const Value.absent(),
+                Value<String> scheduledAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OccurrenceFollowUpsCompanion(
+                occurrenceId: occurrenceId,
+                scheduledAt: scheduledAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String occurrenceId,
+                required String scheduledAt,
+                Value<int> rowid = const Value.absent(),
+              }) => OccurrenceFollowUpsCompanion.insert(
+                occurrenceId: occurrenceId,
+                scheduledAt: scheduledAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $OccurrenceFollowUpsTable,
+                    StoredOccurrenceFollowUp
+                  >(table),
+                  BaseReferences<
+                    _$KhushuDatabase,
+                    $OccurrenceFollowUpsTable,
+                    StoredOccurrenceFollowUp
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OccurrenceFollowUpsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KhushuDatabase,
+      $OccurrenceFollowUpsTable,
+      StoredOccurrenceFollowUp,
+      $$OccurrenceFollowUpsTableFilterComposer,
+      $$OccurrenceFollowUpsTableOrderingComposer,
+      $$OccurrenceFollowUpsTableAnnotationComposer,
+      $$OccurrenceFollowUpsTableCreateCompanionBuilder,
+      $$OccurrenceFollowUpsTableUpdateCompanionBuilder,
+      (
+        StoredOccurrenceFollowUp,
+        BaseReferences<
+          _$KhushuDatabase,
+          $OccurrenceFollowUpsTable,
+          StoredOccurrenceFollowUp
+        >,
+      ),
+      StoredOccurrenceFollowUp,
+      PrefetchHooks Function()
+    >;
 
 class $KhushuDatabaseManager {
   final _$KhushuDatabase _db;
@@ -1908,4 +3002,8 @@ class $KhushuDatabaseManager {
       $$OccurrenceSnapshotsTableTableManager(_db, _db.occurrenceSnapshots);
   $$ScheduledDeliveriesTableTableManager get scheduledDeliveries =>
       $$ScheduledDeliveriesTableTableManager(_db, _db.scheduledDeliveries);
+  $$CheckInEventsTableTableManager get checkInEvents =>
+      $$CheckInEventsTableTableManager(_db, _db.checkInEvents);
+  $$OccurrenceFollowUpsTableTableManager get occurrenceFollowUps =>
+      $$OccurrenceFollowUpsTableTableManager(_db, _db.occurrenceFollowUps);
 }

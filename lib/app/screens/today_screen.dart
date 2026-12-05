@@ -4,6 +4,8 @@ import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
 import 'package:khushu/features/plan/application/prayer_action_plan_coordinator.dart';
+import 'package:khushu/features/plan/domain/occurrence.dart';
+import 'package:khushu/features/plan/presentation/arrival_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
@@ -23,6 +25,11 @@ class TodayScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text("khushu'"),
         actions: [
+          IconButton(
+            tooltip: 'Habit history',
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.of(context).pushNamed('/history'),
+          ),
           IconButton(
             tooltip: 'Appearance preview',
             icon: const Icon(Icons.palette_outlined),
@@ -142,7 +149,71 @@ class _Schedule extends ConsumerWidget {
           child: const Text('Calculation settings'),
         ),
         const SizedBox(height: KhushuSpacing.sectionGap),
+        _AwaitingSection(today: today),
         _PlanSection(today: today),
+      ],
+    );
+  }
+}
+
+/// Occurrences whose planned time has arrived and are awaiting a voluntary
+/// check-in (`unresolved` or `preparing`).
+class _AwaitingSection extends ConsumerWidget {
+  const _AwaitingSection({required this.today});
+
+  final TodaySchedule today;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final history = ref.watch(habitHistoryProvider).value;
+    if (history == null) return const SizedBox.shrink();
+    final awaiting = history.entries.where((e) => e.canRespond).toList();
+    if (awaiting.isEmpty) return const SizedBox.shrink();
+
+    final type = context.khushuType;
+    final zones = ref.watch(zoneConverterProvider);
+    final todayDate = today.schedule.date;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Awaiting check-in', style: type.titleSection),
+        const SizedBox(height: KhushuSpacing.small),
+        for (final (i, entry) in awaiting.indexed) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: KhushuSpacing.small),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(entry.snapshot.prayer.label, style: type.bodyLarge),
+                      Text(
+                        '${entry.status.label} · '
+                        '${formatClock(zones.wallClock(entry.snapshot.occurrence.timeZone, entry.snapshot.actionAt))}'
+                        '${entry.snapshot.localDate == todayDate ? '' : ' · ${formatShortDate(entry.snapshot.localDate.year, entry.snapshot.localDate.month, entry.snapshot.localDate.day)}'}',
+                        style: type.meta,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: KhushuSpacing.small),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          ArrivalScreen(occurrenceId: entry.snapshot.id),
+                    ),
+                  ),
+                  child: const Text('Respond'),
+                ),
+              ],
+            ),
+          ),
+          if (i < awaiting.length - 1) const Divider(),
+        ],
+        const SizedBox(height: KhushuSpacing.sectionGap),
       ],
     );
   }
@@ -226,29 +297,68 @@ class _PlanSection extends ConsumerWidget {
                 )
               else
                 for (final reminder in status.upcoming.take(3))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: KhushuSpacing.xSmall,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            reminder.occurrence.prayer.label,
-                            style: type.bodyLarge,
+                  if (reminder.delivery.trigger == DeliveryTrigger.arrival)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: KhushuSpacing.xSmall,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              reminder.occurrence.prayer.label,
+                              style: type.bodyLarge,
+                            ),
+                          ),
+                          Text(
+                            when(reminder),
+                            key: Key(
+                              'reminder-${reminder.occurrence.prayer.name}-'
+                              '${reminder.occurrence.localDate}',
+                            ),
+                            style: type.meta,
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    InkWell(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ArrivalScreen(
+                            occurrenceId: reminder.occurrence.id,
                           ),
                         ),
-                        Text(
-                          when(reminder),
-                          key: Key(
-                            'reminder-${reminder.occurrence.prayer.name}-'
-                            '${reminder.occurrence.localDate}',
-                          ),
-                          style: type.meta,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: KhushuSpacing.touchMin,
                         ),
-                      ],
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(switch (reminder.delivery.trigger) {
+                                DeliveryTrigger.followUp =>
+                                  '${reminder.occurrence.prayer.label} · follow-up',
+                                DeliveryTrigger.completionPrompt =>
+                                  '${reminder.occurrence.prayer.label} · check-in',
+                                DeliveryTrigger.arrival =>
+                                  reminder.occurrence.prayer.label,
+                              }, style: type.bodyLarge),
+                            ),
+                            Text(
+                              when(reminder),
+                              key: Key(
+                                'delivery-${reminder.delivery.trigger.name}-'
+                                '${reminder.occurrence.prayer.name}-'
+                                '${reminder.occurrence.localDate}',
+                              ),
+                              style: type.meta,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
             ],
             const SizedBox(height: KhushuSpacing.relatedGap),
             OutlinedButton(
@@ -256,6 +366,11 @@ class _PlanSection extends ConsumerWidget {
               child: Text(
                 status.plan == null ? 'Set up reminders' : 'Edit plan',
               ),
+            ),
+            const SizedBox(height: KhushuSpacing.small),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pushNamed('/history'),
+              child: const Text('Habit history'),
             ),
           ],
         ),

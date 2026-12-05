@@ -54,6 +54,7 @@ void applyDatabaseKey(Database db, String hexKey) {
     );
   }
   db.execute("PRAGMA hexkey = '$hexKey'");
+  db.execute('PRAGMA busy_timeout = 5000');
   // Reading the schema fails here, not later, when the key is wrong.
   db.select('SELECT count(*) FROM sqlite_master');
 }
