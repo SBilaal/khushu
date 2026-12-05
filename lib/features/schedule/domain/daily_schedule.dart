@@ -11,6 +11,19 @@ final class LocalDate implements Comparable<LocalDate> {
   final int month;
   final int day;
 
+  /// Parses the `yyyy-mm-dd` form produced by [toString].
+  factory LocalDate.parse(String value) {
+    final parts = value.split('-').map(int.parse).toList();
+    if (parts.length != 3) throw FormatException('Not a date: $value');
+    return LocalDate(parts[0], parts[1], parts[2]);
+  }
+
+  /// The date [days] later (or earlier, when negative).
+  LocalDate addDays(int days) {
+    final d = DateTime.utc(year, month, day + days);
+    return LocalDate(d.year, d.month, d.day);
+  }
+
   @override
   int compareTo(LocalDate other) {
     if (year != other.year) return year.compareTo(other.year);

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
+import 'package:khushu/features/plan/application/prayer_action_plan_coordinator.dart';
+import 'package:khushu/features/plan/presentation/plan_providers.dart';
+import 'package:khushu/features/plan/presentation/plan_screen.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
 import 'package:khushu/features/schedule/presentation/calculation_settings_screen.dart';
@@ -137,6 +140,124 @@ class _Schedule extends ConsumerWidget {
             ),
           ),
           child: const Text('Calculation settings'),
+        ),
+        const SizedBox(height: KhushuSpacing.sectionGap),
+        _PlanSection(today: today),
+      ],
+    );
+  }
+}
+
+/// The personal action plan: its upcoming reminders, or an invitation to
+/// set one up.
+class _PlanSection extends ConsumerWidget {
+  const _PlanSection({required this.today});
+
+  final TodaySchedule today;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final type = context.khushuType;
+    final status = ref.watch(planStatusProvider);
+    final zones = ref.watch(zoneConverterProvider);
+    final todayDate = today.schedule.date;
+
+    void openPlan(PlanStatus? current) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PlanScreen(today: today.schedule, current: current?.plan),
+      ),
+    );
+
+    String when(UpcomingReminder reminder) {
+      final occurrence = reminder.occurrence.occurrence;
+      final wall = zones.wallClock(occurrence.timeZone, reminder.delivery.at);
+      final day = switch (occurrence.localDate) {
+        final d when d == todayDate => 'today',
+        final d when d == todayDate.addDays(1) => 'tomorrow',
+        final d => formatShortDate(d.year, d.month, d.day),
+      };
+      return '${formatClock(wall)} $day';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Prayer plan', style: type.titleSection),
+        const SizedBox(height: KhushuSpacing.xSmall),
+        ...status.when(
+          loading: () => [const LinearProgressIndicator()],
+          error: (_, _) => [
+            Text(
+              'Your reminders could not be updated. Reopen Khushu\' to try '
+              'again.',
+              style: type.body,
+            ),
+          ],
+          data: (status) => [
+            if (status.plan == null)
+              Text(
+                'Get a reminder at your own time for the prayers you choose.',
+                style: type.body,
+              )
+            else ...[
+              Text(
+                '${status.plan!.tier.label} reminders · '
+                '${status.plan!.arming.label.toLowerCase()}',
+                style: type.body,
+              ),
+              if (!status.notificationsAllowed) ...[
+                const SizedBox(height: KhushuSpacing.small),
+                Text(
+                  'Notifications are off for Khushu\', so reminders will not '
+                  'appear. You can turn them on in your phone\'s settings.',
+                  key: const Key('notifications-off'),
+                  style: type.body.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ],
+              const SizedBox(height: KhushuSpacing.small),
+              if (status.finished)
+                Text(
+                  'This plan has no reminders left. Set it again when you '
+                  'are ready.',
+                  style: type.body,
+                )
+              else
+                for (final reminder in status.upcoming.take(3))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: KhushuSpacing.xSmall,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            reminder.occurrence.prayer.label,
+                            style: type.bodyLarge,
+                          ),
+                        ),
+                        Text(
+                          when(reminder),
+                          key: Key(
+                            'reminder-${reminder.occurrence.prayer.name}-'
+                            '${reminder.occurrence.localDate}',
+                          ),
+                          style: type.meta,
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+            const SizedBox(height: KhushuSpacing.relatedGap),
+            OutlinedButton(
+              onPressed: () => openPlan(status),
+              child: Text(
+                status.plan == null ? 'Set up reminders' : 'Edit plan',
+              ),
+            ),
+          ],
         ),
       ],
     );

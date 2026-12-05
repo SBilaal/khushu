@@ -31,6 +31,13 @@ String formatClock(DateTime wall) =>
 String formatClockWithSeconds(DateTime wall) =>
     '${formatClock(wall)}:${wall.second.toString().padLeft(2, '0')}';
 
+/// For example `Tue 17 Nov`.
+String formatShortDate(int year, int month, int day) {
+  final weekday = DateTime.utc(year, month, day).weekday;
+  return '${_weekdays[weekday - 1].substring(0, 3)} $day '
+      '${_months[month - 1].substring(0, 3)}';
+}
+
 /// For example `Sunday 15 November 2026`.
 String formatLongDate(int year, int month, int day) {
   final weekday = DateTime.utc(year, month, day).weekday;

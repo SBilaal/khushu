@@ -37,4 +37,9 @@ abstract interface class ZoneConverter {
   /// The wall-clock reading of [instant] in [timeZone]. The result's own
   /// time-zone field is not meaningful; read only its date and time parts.
   DateTime wallClock(String timeZone, DateTime instant);
+
+  /// The UTC instant when clocks in [timeZone] read [hour]:[minute] on
+  /// [date]. A time skipped by a daylight-saving change moves later by the
+  /// length of the gap (01:30 in a 01:00–02:00 gap becomes 02:30).
+  DateTime instantAt(String timeZone, LocalDate date, int hour, int minute);
 }

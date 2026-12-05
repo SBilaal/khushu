@@ -30,6 +30,16 @@ final class FixedOffsetZones implements ZoneConverter {
     final wall = wallClock(timeZone, instant);
     return LocalDate(wall.year, wall.month, wall.day);
   }
+
+  @override
+  DateTime instantAt(String timeZone, LocalDate date, int hour, int minute) =>
+      DateTime.utc(
+        date.year,
+        date.month,
+        date.day,
+        hour,
+        minute,
+      ).subtract(offsets[timeZone]!);
 }
 
 final class ListCityDirectory implements CityDirectory {

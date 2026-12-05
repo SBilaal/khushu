@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/app/app.dart';
+import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/schedule/domain/city_record.dart';
 import 'package:khushu/features/schedule/domain/ports.dart';
 import 'package:khushu/features/schedule/presentation/schedule_providers.dart';
 
+import '../features/plan/fakes.dart';
 import '../features/schedule/fakes.dart';
 
 const testCities = [
@@ -43,29 +45,46 @@ final testNow = DateTime.utc(2026, 11, 15, 9);
 Widget khushuTestApp({
   PrayerTimesProfileRepository? repository,
   CityDirectory? directory,
+  InMemoryPlanStore? planStore,
+  FakeReminderScheduler? reminders,
   DateTime? now,
   ThemeMode themeMode = ThemeMode.light,
-}) => ProviderScope(
-  overrides: [
-    profileRepositoryProvider.overrideWithValue(
-      repository ?? InMemoryProfileRepository(),
-    ),
-    cityDirectoryProvider.overrideWithValue(
-      directory ?? const ListCityDirectory(testCities),
-    ),
-    clockProvider.overrideWithValue(() => now ?? testNow),
-  ],
-  child: KhushuApp(themeMode: themeMode),
-);
+}) {
+  final plans = planStore ?? InMemoryPlanStore();
+  return ProviderScope(
+    overrides: [
+      profileRepositoryProvider.overrideWithValue(
+        repository ?? InMemoryProfileRepository(),
+      ),
+      cityDirectoryProvider.overrideWithValue(
+        directory ?? const ListCityDirectory(testCities),
+      ),
+      clockProvider.overrideWithValue(() => now ?? testNow),
+      actionPlanRepositoryProvider.overrideWithValue(plans),
+      occurrenceStoreProvider.overrideWithValue(plans),
+      reminderSchedulerProvider.overrideWithValue(
+        reminders ?? FakeReminderScheduler(),
+      ),
+    ],
+    child: KhushuApp(themeMode: themeMode),
+  );
+}
 
 /// Pumps [khushuTestApp] and lets the saved schedule finish loading.
 Future<void> pumpKhushu(
   WidgetTester tester, {
   PrayerTimesProfileRepository? repository,
+  InMemoryPlanStore? planStore,
+  FakeReminderScheduler? reminders,
   ThemeMode themeMode = ThemeMode.light,
 }) async {
   await tester.pumpWidget(
-    khushuTestApp(repository: repository, themeMode: themeMode),
+    khushuTestApp(
+      repository: repository,
+      planStore: planStore,
+      reminders: reminders,
+      themeMode: themeMode,
+    ),
   );
   await tester.pump();
 }

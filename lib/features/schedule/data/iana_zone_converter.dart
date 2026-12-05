@@ -26,6 +26,20 @@ final class IanaZoneConverter implements ZoneConverter {
   DateTime wallClock(String timeZone, DateTime instant) =>
       _inZone(timeZone, instant);
 
+  @override
+  DateTime instantAt(String timeZone, LocalDate date, int hour, int minute) =>
+      DateTime.fromMicrosecondsSinceEpoch(
+        tz.TZDateTime(
+          tz.getLocation(timeZone),
+          date.year,
+          date.month,
+          date.day,
+          hour,
+          minute,
+        ).microsecondsSinceEpoch,
+        isUtc: true,
+      );
+
   tz.TZDateTime _inZone(String timeZone, DateTime instant) =>
       tz.TZDateTime.from(instant, tz.getLocation(timeZone));
 }
