@@ -65,9 +65,10 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
 
     return Scaffold(
       backgroundColor: colors.arrivalBackground,
-      // A back arrow is kept (unlike the mockup) so Arrival can always be
+      // A close button is kept (unlike the mockup) so Arrival can always be
       // left without answering.
       appBar: AppBar(
+        leading: const CloseButton(),
         backgroundColor: Colors.transparent,
         foregroundColor: colors.arrivalText,
         titleSpacing: 0,

@@ -408,7 +408,8 @@ void main() {
       expect(find.text('Begin preparation'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.pageBack();
+      expect(find.byType(BackButton), findsNothing);
+      await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Habit history'));
       await tester.pumpAndSettle();
