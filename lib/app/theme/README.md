@@ -55,7 +55,11 @@ All fonts and OFL licences are local assets. `assets/fonts/README.md` records th
 
 KhushuApp defaults to Earthbound; the preview's selection changes the app's in-memory ThemeMode. Night is explicitly mapped, not computed by inverting light. Preference persistence is outside this foundation ticket. The app listens for accessibility-setting changes and disables theme/button transitions when reduced motion is requested.
 
-The bundle's moss secondary text measures about 3.11:1 on paper, below 4.5:1 for small text. The token is retained for explicit uses that satisfy contrast requirements, but standard Material labels use pine. Primary text and action pairs exceed 4.5:1. Material's semantic error roles remain the fallback because the source danger token is explicitly provisional; never use brand green for errors.
+The bundle's moss secondary text measures about 3.11:1 on paper, below 4.5:1 for small text. The token is retained for explicit uses that satisfy contrast requirements, but standard Material labels use pine. Custom widgets use `textSupport` for small supporting text: pine in Earthbound and sage-pale in Night.
+
+## Shared widgets
+
+`lib/app/widgets/` translates the Design System primitives (wordmark, orbit, status mark, next-prayer card, prayer row, section heading, settings row, segmented picker, eyebrow). Import `widgets.dart`. They take plain values and semantic roles only, so screens map domain state, such as a check-in status, to their inputs. Every interactive primitive keeps a 48 px touch target and reflows at large text sizes. Primary text and action pairs exceed 4.5:1. Material's semantic error roles remain the fallback because the source danger token is explicitly provisional; never use brand green for errors.
 
 ## Verification
 

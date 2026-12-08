@@ -85,6 +85,17 @@ class OccurrenceFollowUps extends Table {
   Set<Column<Object>> get primaryKey => {occurrenceId};
 }
 
+/// Small device-local app preferences, one row per key (for example the
+/// chosen appearance). Values are plain strings owned by their repository.
+@DataClassName('StoredAppPreference')
+class AppPreferences extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
 /// The encrypted local source of truth. Open it with
 /// `openEncryptedDatabase` so it is never created unencrypted.
 @DriftDatabase(
@@ -95,6 +106,7 @@ class OccurrenceFollowUps extends Table {
     ScheduledDeliveries,
     CheckInEvents,
     OccurrenceFollowUps,
+    AppPreferences,
   ],
 )
 class KhushuDatabase extends _$KhushuDatabase {
@@ -104,7 +116,7 @@ class KhushuDatabase extends _$KhushuDatabase {
   static const activePlanId = 1;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -117,6 +129,9 @@ class KhushuDatabase extends _$KhushuDatabase {
       if (from < 3) {
         await m.createTable(checkInEvents);
         await m.createTable(occurrenceFollowUps);
+      }
+      if (from < 4) {
+        await m.createTable(appPreferences);
       }
     },
   );

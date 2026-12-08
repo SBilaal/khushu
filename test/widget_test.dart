@@ -87,7 +87,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pumpKhushu(tester);
-    await tester.tap(find.byTooltip('Appearance preview'));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Appearance specimen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Night'));
     await tester.pumpAndSettle();

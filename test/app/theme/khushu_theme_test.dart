@@ -23,6 +23,8 @@ void main() {
       expect(colors.focusSurface, Color(night ? 0xFF172A24 : 0xFF344E41));
       expect(colors.textPrimary, Color(night ? 0xFFDAD7CD : 0xFF344E41));
       expect(colors.textSecondary, Color(night ? 0xFFBDC8AD : 0xFF588157));
+      // Small supporting text must stay AA-readable: pine, not moss, on paper.
+      expect(colors.textSupport, Color(night ? 0xFFBDC8AD : 0xFF344E41));
       expect(
         colors.divider,
         Color(
