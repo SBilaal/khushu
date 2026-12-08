@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khushu/features/schedule/presentation/city_search_screen.dart';
 import 'package:khushu/app/screens/today_screen.dart';
 
 import 'helpers/khushu_test_app.dart';
@@ -66,14 +67,16 @@ void main() {
     );
   });
 
-  testWidgets('Get started opens city search, and back returns to Today', (
+  testWidgets('Get started opens setup step 1, and back returns to Today', (
     tester,
   ) async {
     await pumpKhushu(tester);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose your city'), findsOneWidget);
-    await tester.pageBack();
+    expect(find.text(citySearchHeadline), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
+    // Step 1 shows the wordmark, as in 5f; system back still leaves.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOneWidget);
   });

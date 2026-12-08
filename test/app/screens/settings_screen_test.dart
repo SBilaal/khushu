@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khushu/features/schedule/presentation/city_search_screen.dart';
 import 'package:khushu/app/widgets/widgets.dart';
 import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
@@ -66,7 +67,9 @@ void main() {
 
     await tester.tap(find.text('Prayer location'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose your city'), findsOneWidget);
+    expect(find.text(citySearchHeadline), findsOneWidget);
+    // Changing the location is not first setup, so there is no step count.
+    expect(find.text('1 / 3'), findsNothing);
   });
 
   testWidgets('values sit on the trailing edge and the picker is compact', (

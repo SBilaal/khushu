@@ -108,7 +108,7 @@ class _Welcome extends StatelessWidget {
       ),
       const SizedBox(height: KhushuSpacing.sectionGap),
       FilledButton(
-        onPressed: () => Navigator.of(context).pushNamed('/choose-city'),
+        onPressed: () => Navigator.of(context).pushNamed('/setup'),
         child: const Text('Get started'),
       ),
     ],
