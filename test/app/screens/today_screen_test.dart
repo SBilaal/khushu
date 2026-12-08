@@ -27,7 +27,11 @@ void main() {
   const sunday = LocalDate(2026, 11, 15);
   final times = calculator.calculate(profile, sunday);
 
-  OccurrenceSnapshot unresolved(Prayer prayer, LocalDate date) {
+  OccurrenceSnapshot unresolved(
+    Prayer prayer,
+    LocalDate date, {
+    Duration early = Duration.zero,
+  }) {
     final day = calculator.calculate(profile, date);
     return OccurrenceSnapshot(
       id: 'occ-${prayer.name}-$date',
@@ -44,8 +48,8 @@ void main() {
             date.addDays(1),
           )[DailyTime.fajr],
         },
-        actionAt: day[prayer.time],
-        rule: const OffsetRule(0),
+        actionAt: day[prayer.time].subtract(early),
+        rule: OffsetRule(-early.inMinutes),
       ),
       profile: profile,
       createdAt: day[prayer.time],
@@ -147,6 +151,41 @@ void main() {
     await tester.tap(find.byKey(const Key('rhythm-dhuhr')));
     await tester.pumpAndSettle();
     expect(find.text('I prayed'), findsOneWidget);
+  });
+
+  testWidgets('an early plan says the prayer begins later only until it '
+      'has begun', (tester) async {
+    final maghrib = unresolved(
+      Prayer.maghrib,
+      sunday,
+      early: const Duration(minutes: 15),
+    );
+    final start = times[DailyTime.maghrib];
+    for (final (now, eyebrow) in [
+      (
+        start.subtract(const Duration(minutes: 5)),
+        RegExp(r'^MAGHRIB BEGINS AT \d\d:\d\d$'),
+      ),
+      (
+        start.add(const Duration(minutes: 6)),
+        RegExp(r'^IT IS TIME FOR MAGHRIB$'),
+      ),
+    ]) {
+      // An armed plan, so this is a live arrival rather than a late one.
+      final store = InMemoryPlanStore()
+        ..plan = PrayerActionPlan(
+          rules: {Prayer.maghrib: const OffsetRule(-15)},
+          arming: ArmingPeriod.recurring,
+          armedAt: testNow,
+        )
+        ..snapshotsById[maghrib.id] = maghrib;
+      await pumpAt(tester, now, store: store);
+      await tester.tap(find.byKey(const Key('rhythm-maghrib')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(eyebrow), findsOneWidget, reason: '$now');
+      // A fresh tree, so the next case starts on Today again.
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('open check-ins from earlier days stay reachable', (

@@ -528,9 +528,20 @@ class _MiniDot extends StatelessWidget {
         color: colors.complete,
         shape: BoxShape.circle,
       ),
+      // Half-filled, so it differs from the unresolved ring by shape and not
+      // by colour alone.
       PrayerStatus.preparing => BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(color: colors.textEmphasis),
+        gradient: LinearGradient(
+          colors: [
+            colors.textEmphasis,
+            colors.textEmphasis,
+            colors.textEmphasis.withValues(alpha: 0),
+            colors.textEmphasis.withValues(alpha: 0),
+          ],
+          stops: const [0, .5, .5, 1],
+        ),
       ),
       PrayerStatus.unresolved => BoxDecoration(
         shape: BoxShape.circle,

@@ -132,9 +132,9 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
             String wall(DateTime instant) =>
                 formatClock(zones.wallClock(occurrence.timeZone, instant));
             final prayer = snapshot.prayer.label;
-            final beforeStart = occurrence.actionAt.isBefore(
-              occurrence.calculatedStart,
-            );
+            // An early plan can bring Arrival before the prayer begins; say
+            // so only while that is still true.
+            final beforeStart = now.isBefore(occurrence.calculatedStart);
 
             // Copy per state (mockups 1b/1c). Factual, never a judgement.
             final (eyebrow, headline, body) = switch (prompt.status) {
