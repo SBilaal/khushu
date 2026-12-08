@@ -1,0 +1,289 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:khushu/core/database/encrypted_database.dart';
+import 'package:khushu/core/database/khushu_database.dart';
+import 'package:khushu/features/plan/data/drift_plan_store.dart';
+import 'package:khushu/features/plan/domain/check_in.dart';
+import 'package:khushu/features/plan/domain/occurrence.dart';
+import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
+import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart';
+import 'package:khushu/features/schedule/data/drift_profile_repository.dart';
+import 'package:khushu/features/schedule/domain/calculation_settings.dart';
+import 'package:khushu/features/schedule/domain/daily_schedule.dart';
+import 'package:khushu/features/schedule/domain/prayer_times_profile.dart';
+import 'package:khushu/features/schedule/domain/schedule_location.dart';
+
+void main() {
+  late Directory dir;
+  late File file;
+  final key = generateDatabaseKey(Random(2));
+
+  KhushuDatabase open() =>
+      KhushuDatabase(openEncryptedDatabase(file, key, background: false));
+
+  const calculator = AdhanPrayerTimesCalculator();
+  final settings = CalculationSettings.defaultsFor(51.5);
+  final profile = PrayerTimesProfile(
+    location: const ScheduleLocation(
+      label: 'London, England, United Kingdom',
+      latitude: 51.50853,
+      longitude: -0.12574,
+    ),
+    timeZone: 'Europe/London',
+    settings: settings,
+    resolved: calculator.resolve(settings),
+    engine: calculator.engine,
+  );
+
+  final plan = PrayerActionPlan(
+    rules: {
+      Prayer.fajr: const FixedTimeRule(5, 45),
+      Prayer.isha: const OffsetRule(-10),
+    },
+    arming: ArmingPeriod.recurring,
+    armedAt: DateTime.utc(2026, 11, 15, 9, 0, 0, 123),
+    completionDelayMinutes: 20,
+    revision: 3,
+  );
+
+  final snapshot = OccurrenceSnapshot(
+    id: 'f1c3e0aa-0000-4000-8000-000000000001',
+    occurrence: PlannedOccurrence(
+      prayer: Prayer.isha,
+      localDate: const LocalDate(2026, 11, 15),
+      timeZone: 'Europe/London',
+      calculatedStart: DateTime.utc(2026, 11, 15, 18, 2, 7, 500),
+      windowEnd: DateTime.utc(2026, 11, 16, 5, 22),
+      actionAt: DateTime.utc(2026, 11, 15, 17, 52, 7, 500),
+      rule: const OffsetRule(-10),
+    ),
+    profile: profile,
+    createdAt: DateTime.utc(2026, 11, 15, 9),
+  );
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('khushu-plan-db');
+    file = File('${dir.path}/khushu.sqlite');
+  });
+
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test('the plan, snapshots and deliveries survive reopening', () async {
+    final delivery = ScheduledDelivery(
+      id: 42,
+      occurrenceId: snapshot.id,
+      trigger: DeliveryTrigger.arrival,
+      at: snapshot.actionAt,
+    );
+    final first = open();
+    final store = DriftPlanStore(first);
+    await store.savePlan(plan);
+    await store.apply(addSnapshots: [snapshot], addDeliveries: [delivery]);
+    await first.close();
+
+    final second = open();
+    addTearDown(second.close);
+    final reopened = DriftPlanStore(second);
+    expect(await reopened.loadPlan(), plan);
+    final [stored] = await reopened.snapshots();
+    expect(stored.id, snapshot.id);
+    expect(stored.matches(snapshot.occurrence, profile), isTrue);
+    expect(await reopened.deliveries(), [delivery]);
+    expect(file.readAsStringSync(encoding: latin1), isNot(contains('Isha')));
+  });
+
+  test('removing a plan and its work', () async {
+    final db = open();
+    addTearDown(db.close);
+    final store = DriftPlanStore(db);
+    await store.savePlan(plan);
+    await store.apply(
+      addSnapshots: [snapshot],
+      addDeliveries: [
+        ScheduledDelivery(
+          id: 7,
+          occurrenceId: snapshot.id,
+          trigger: DeliveryTrigger.arrival,
+          at: snapshot.actionAt,
+        ),
+      ],
+    );
+
+    await store.clearPlan();
+    await store.apply(removeSnapshotIds: [snapshot.id], removeDeliveryIds: [7]);
+
+    expect(await store.loadPlan(), isNull);
+    expect(await store.snapshots(), isEmpty);
+    expect(await store.deliveries(), isEmpty);
+  });
+
+  test(
+    'a version 1 database keeps its profile and gains plan tables',
+    () async {
+      final v1 = open();
+      await DriftProfileRepository(v1).save(profile);
+      for (final table in [
+        'action_plans',
+        'occurrence_snapshots',
+        'scheduled_deliveries',
+      ]) {
+        await v1.customStatement('DROP TABLE $table');
+      }
+      await v1.customStatement('PRAGMA user_version = 1');
+      await v1.close();
+
+      final upgraded = open();
+      addTearDown(upgraded.close);
+      expect(await DriftProfileRepository(upgraded).load(), profile);
+      await DriftPlanStore(upgraded).savePlan(plan);
+      expect(await DriftPlanStore(upgraded).loadPlan(), plan);
+    },
+  );
+
+  test(
+    'check-in events and follow-ups survive reopening and remain encrypted',
+    () async {
+      final prep = CheckInEvent(
+        id: 'evt-prep-1',
+        occurrenceId: snapshot.id,
+        prayer: Prayer.isha,
+        localDate: const LocalDate(2026, 11, 15),
+        timeZone: 'Europe/London',
+        type: CheckInEventType.preparing,
+        recordedAt: DateTime.utc(2026, 11, 15, 17, 52, 10),
+        idempotencyKey: 'key-prep-1',
+        timing: null,
+        planAdherence: PlanAdherence.atPlannedTime,
+      );
+      final prayed = CheckInEvent(
+        id: 'evt-prayed-1',
+        occurrenceId: snapshot.id,
+        prayer: Prayer.isha,
+        localDate: const LocalDate(2026, 11, 15),
+        timeZone: 'Europe/London',
+        type: CheckInEventType.prayed,
+        recordedAt: DateTime.utc(2026, 11, 15, 18, 12),
+        idempotencyKey: 'key-prayed-1',
+        timing: PrayerTiming.withinWindow,
+        planAdherence: PlanAdherence.afterPlannedTime,
+      );
+
+      final first = open();
+      final store = DriftPlanStore(first);
+      await store.apply(
+        addSnapshots: [snapshot],
+        addEvents: [prep, prayed],
+        markFollowUpOccurrenceIds: [snapshot.id],
+      );
+      await first.close();
+
+      final second = open();
+      addTearDown(second.close);
+      final reopened = DriftPlanStore(second);
+      expect(await reopened.events(), unorderedEquals([prep, prayed]));
+      expect(await reopened.followUpOccurrenceIds(), {snapshot.id});
+      final raw = file.readAsStringSync(encoding: latin1);
+      expect(raw, isNot(contains('withinWindow')));
+      expect(raw, isNot(contains('key-prayed-1')));
+    },
+  );
+
+  test(
+    'duplicate idempotencyKey or occurrence+type check-ins are ignored',
+    () async {
+      final db = open();
+      addTearDown(db.close);
+      final store = DriftPlanStore(db);
+
+      final first = CheckInEvent(
+        id: 'evt-1',
+        occurrenceId: snapshot.id,
+        prayer: Prayer.isha,
+        localDate: const LocalDate(2026, 11, 15),
+        timeZone: 'Europe/London',
+        type: CheckInEventType.prayed,
+        recordedAt: DateTime.utc(2026, 11, 15, 18, 12),
+        idempotencyKey: 'notification:42:prayed',
+        timing: PrayerTiming.withinWindow,
+        planAdherence: PlanAdherence.afterPlannedTime,
+      );
+      final dupKey = CheckInEvent(
+        id: 'evt-2',
+        occurrenceId: snapshot.id,
+        prayer: Prayer.isha,
+        localDate: const LocalDate(2026, 11, 15),
+        timeZone: 'Europe/London',
+        type: CheckInEventType.preparing,
+        recordedAt: DateTime.utc(2026, 11, 15, 18, 13),
+        idempotencyKey: 'notification:42:prayed',
+        timing: null,
+        planAdherence: PlanAdherence.afterPlannedTime,
+      );
+      final dupType = CheckInEvent(
+        id: 'evt-3',
+        occurrenceId: snapshot.id,
+        prayer: Prayer.isha,
+        localDate: const LocalDate(2026, 11, 15),
+        timeZone: 'Europe/London',
+        type: CheckInEventType.prayed,
+        recordedAt: DateTime.utc(2026, 11, 15, 18, 14),
+        idempotencyKey: 'other-key',
+        timing: PrayerTiming.withinWindow,
+        planAdherence: PlanAdherence.afterPlannedTime,
+      );
+
+      await store.apply(addSnapshots: [snapshot], addEvents: [first]);
+      await store.apply(addEvents: [dupKey, dupType]);
+      await store.apply(markFollowUpOccurrenceIds: [snapshot.id]);
+      await store.apply(markFollowUpOccurrenceIds: [snapshot.id]);
+
+      expect(await store.events(), [first]);
+      expect(await store.followUpOccurrenceIds(), {snapshot.id});
+    },
+  );
+
+  test(
+    'a version 2 database keeps its data and gains check-in tables',
+    () async {
+      final v2 = open();
+      final oldStore = DriftPlanStore(v2);
+      await DriftProfileRepository(v2).save(profile);
+      await oldStore.savePlan(plan);
+      await oldStore.apply(addSnapshots: [snapshot]);
+      for (final table in ['check_in_events', 'occurrence_follow_ups']) {
+        await v2.customStatement('DROP TABLE $table');
+      }
+      await v2.customStatement('PRAGMA user_version = 2');
+      await v2.close();
+
+      final upgraded = open();
+      addTearDown(upgraded.close);
+      final store = DriftPlanStore(upgraded);
+      expect(await DriftProfileRepository(upgraded).load(), profile);
+      expect(await store.loadPlan(), plan);
+      expect((await store.snapshots()).single.id, snapshot.id);
+
+      final event = CheckInEvent(
+        id: 'evt-v3',
+        occurrenceId: snapshot.id,
+        prayer: Prayer.isha,
+        localDate: const LocalDate(2026, 11, 15),
+        timeZone: 'Europe/London',
+        type: CheckInEventType.preparing,
+        recordedAt: DateTime.utc(2026, 11, 15, 17, 52),
+        idempotencyKey: 'v3-key',
+        timing: null,
+        planAdherence: PlanAdherence.atPlannedTime,
+      );
+      await store.apply(
+        addEvents: [event],
+        markFollowUpOccurrenceIds: [snapshot.id],
+      );
+      expect(await store.events(), [event]);
+      expect(await store.followUpOccurrenceIds(), {snapshot.id});
+    },
+  );
+}
