@@ -38,6 +38,24 @@ String formatShortDate(int year, int month, int day) {
       '${_months[month - 1].substring(0, 3)}';
 }
 
+/// For example `Sunday · 15 November`, the date line above Today's greeting.
+String formatDayLine(int year, int month, int day) {
+  final weekday = DateTime.utc(year, month, day).weekday;
+  return '${_weekdays[weekday - 1]} · $day ${_months[month - 1]}';
+}
+
+/// For example `2 hours 17 minutes`, `1 hour` or `less than a minute`.
+String formatSpan(Duration span) {
+  final hours = span.inHours;
+  final minutes = span.inMinutes.remainder(60);
+  if (hours == 0 && minutes == 0) return 'less than a minute';
+  String unit(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
+  return [
+    if (hours > 0) unit(hours, 'hour'),
+    if (minutes > 0) unit(minutes, 'minute'),
+  ].join(' ');
+}
+
 /// For example `Sunday 15 November 2026`.
 String formatLongDate(int year, int month, int day) {
   final weekday = DateTime.utc(year, month, day).weekday;

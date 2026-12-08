@@ -32,8 +32,16 @@ void main() {
     return formatClock(zones.wallClock(london.timeZone, schedule[time]));
   }
 
-  String shown(WidgetTester tester, DailyTime time) =>
-      tester.widget<Text>(find.byKey(Key('time-${time.name}'))).data!;
+  // Today's rhythm row is name, time, status; the time is the second text.
+  String shown(WidgetTester tester, DailyTime time) => tester
+      .widgetList<Text>(
+        find.descendant(
+          of: find.byKey(Key('rhythm-${time.name}')),
+          matching: find.byType(Text),
+        ),
+      )
+      .elementAt(1)
+      .data!;
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(
@@ -78,12 +86,23 @@ void main() {
 
     await tapVisible(tester, find.text('Save and show today'));
 
-    expect(find.text('London, England, United Kingdom'), findsOneWidget);
-    expect(find.text('Sunday 15 November 2026'), findsOneWidget);
+    expect(find.text('Sunday · 15 November'), findsOneWidget);
     final defaults = CalculationSettings.defaultsFor(london.latitude);
-    for (final time in DailyTime.values) {
+    // Sunrise is not a prayer, so Today's rhythm lists only the five.
+    expect(find.byKey(const Key('rhythm-sunrise')), findsNothing);
+    for (final time in DailyTime.values.where((t) => t != DailyTime.sunrise)) {
       expect(shown(tester, time), expectedLondon(time, defaults));
     }
+    // The location moves from the heading to the provenance line.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('provenance')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
+      find.textContaining('London, England, United Kingdom'),
+      findsOneWidget,
+    );
     expect(repository.saved!.engine.version, '2.0.1');
     expect(repository.saved!.resolved.fajrAngle, 18);
   });
@@ -177,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapVisible(tester, find.text('Save and show today'));
     await tester.scrollUntilVisible(
-      find.text('Habit history'),
+      find.byKey(const Key('provenance')),
       200,
       scrollable: find.byType(Scrollable).last,
     );
