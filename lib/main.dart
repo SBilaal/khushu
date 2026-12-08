@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khushu/app/app.dart';
+import 'package:khushu/app/appearance/appearance_repository.dart';
 import 'package:khushu/app/theme/khushu_font_licenses.dart';
 import 'package:khushu/core/bootstrap.dart';
 import 'package:khushu/features/plan/data/drift_plan_store.dart';
@@ -16,6 +17,10 @@ Future<void> main() async {
   registerGeoNamesAttribution();
   final database = await openLocalDatabase();
   final planStore = DriftPlanStore(database);
+  final appearance = DriftAppearanceRepository(database);
+  // Read before the first frame so a saved Night choice never flashes
+  // Earthbound on launch.
+  final savedThemeMode = await appearance.load().catchError((Object _) => null);
   runApp(
     ProviderScope(
       overrides: [
@@ -27,8 +32,9 @@ Future<void> main() async {
         reminderSchedulerProvider.overrideWithValue(
           LocalNotificationScheduler(),
         ),
+        appearanceRepositoryProvider.overrideWithValue(appearance),
       ],
-      child: const KhushuApp(),
+      child: KhushuApp(themeMode: savedThemeMode ?? ThemeMode.light),
     ),
   );
 }

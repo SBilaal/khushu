@@ -58,8 +58,8 @@ class SettingsScreen extends ConsumerWidget {
               KhushuSettingsRow(
                 label: 'Calculation',
                 value:
-                    '${today.profile.settings.method.label} · '
-                    '${today.profile.settings.madhhab.label}',
+                    '${today.profile.settings.method.shortLabel} · '
+                    '${today.profile.settings.madhhab.shortLabel}',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => CalculationSettingsScreen(

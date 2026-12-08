@@ -19,42 +19,50 @@ enum DailyTime {
 ///
 /// The stored identifier is [name]; never reorder-dependent.
 enum CalculationMethodId {
-  muslimWorldLeague('Muslim World League'),
-  northAmerica('Islamic Society of North America'),
-  egyptian('Egyptian General Authority of Survey'),
-  ummAlQura('Umm al-Qura, Makkah'),
-  karachi('University of Islamic Sciences, Karachi'),
+  muslimWorldLeague('Muslim World League', 'MWL'),
+  northAmerica('Islamic Society of North America', 'ISNA'),
+  egyptian('Egyptian General Authority of Survey', 'Egypt'),
+  ummAlQura('Umm al-Qura, Makkah', 'Umm al-Qura'),
+  karachi('University of Islamic Sciences, Karachi', 'Karachi'),
   dubai('Dubai'),
   kuwait('Kuwait'),
   qatar('Qatar'),
   gulfRegion('Gulf Region'),
   singapore('Singapore'),
-  indonesian('Indonesia (KEMENAG)'),
-  turkiye('Türkiye (Diyanet)'),
-  tehran('Institute of Geophysics, Tehran'),
-  jafari('Shia Ithna-Ashari (Jafari)'),
-  moonsightingCommittee('Moonsighting Committee'),
+  indonesian('Indonesia (KEMENAG)', 'KEMENAG'),
+  turkiye('Türkiye (Diyanet)', 'Diyanet'),
+  tehran('Institute of Geophysics, Tehran', 'Tehran'),
+  jafari('Shia Ithna-Ashari (Jafari)', 'Jafari'),
+  moonsightingCommittee('Moonsighting Committee', 'Moonsighting'),
   jordan('Jordan'),
-  france('Union des Organisations Islamiques de France'),
-  russia('Spiritual Administration of Muslims of Russia'),
+  france('Union des Organisations Islamiques de France', 'UOIF'),
+  russia('Spiritual Administration of Muslims of Russia', 'Russia'),
   morocco('Morocco'),
-  portugal('Islamic Community of Lisbon'),
+  portugal('Islamic Community of Lisbon', 'Lisbon'),
   tunisia('Tunisia'),
-  algerian('Algerian Ministry of Religious Affairs');
+  algerian('Algerian Ministry of Religious Affairs', 'Algeria');
 
-  const CalculationMethodId(this.label);
+  const CalculationMethodId(this.label, [String? shortLabel])
+    : shortLabel = shortLabel ?? label;
 
   final String label;
+
+  /// A compact form for summaries, such as a settings row value.
+  final String shortLabel;
 }
 
 /// Shadow-length convention used for Asr.
 enum AsrMadhhab {
-  standard('Standard (Shafiʿi, Maliki, Hanbali)'),
+  standard('Standard (Shafiʿi, Maliki, Hanbali)', 'Standard'),
   hanafi('Hanafi');
 
-  const AsrMadhhab(this.label);
+  const AsrMadhhab(this.label, [String? shortLabel])
+    : shortLabel = shortLabel ?? label;
 
   final String label;
+
+  /// A compact form for summaries, such as a settings row value.
+  final String shortLabel;
 }
 
 /// How Fajr and Isha are bounded where twilight is unreliable.

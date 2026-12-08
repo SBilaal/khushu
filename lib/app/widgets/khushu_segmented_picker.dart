@@ -79,7 +79,10 @@ class KhushuSegmentedPicker<T> extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: option.swatch,
                         shape: BoxShape.circle,
-                        border: Border.all(color: colors.divider),
+                        // textSupport, not the faint divider, so a swatch
+                        // close to the chip colour (Night on Night) stays
+                        // visible.
+                        border: Border.all(color: colors.textSupport),
                       ),
                     ),
                     const SizedBox(width: KhushuSpacing.small),

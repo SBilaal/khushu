@@ -51,6 +51,9 @@ void main() {
     expect(find.text('Prayer location'), findsOneWidget);
     expect(find.text(ScheduleLocation.fromCity(london).label), findsOneWidget);
     expect(find.text('Calculation'), findsOneWidget);
+    // Short labels keep the value on one line; full names stay on the
+    // calculation screen and in history provenance.
+    expect(find.text('MWL · Standard'), findsOneWidget);
     expect(find.text('Action plan'), findsOneWidget);
     expect(find.text('Off'), findsOneWidget);
 
@@ -77,7 +80,8 @@ void main() {
   });
 
   testWidgets('the appearance picker changes the running app', (tester) async {
-    await pumpKhushu(tester);
+    final appearance = InMemoryAppearanceRepository();
+    await pumpKhushu(tester, appearance: appearance);
     await openSettings(tester);
 
     await tester.tap(find.text('Night'));
@@ -86,6 +90,7 @@ void main() {
       Theme.of(tester.element(find.text('Settings.'))).brightness,
       Brightness.dark,
     );
+    expect(appearance.saved, ThemeMode.dark, reason: 'remembered for launch');
 
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -101,6 +106,7 @@ void main() {
       Theme.of(tester.element(find.text('Settings.'))).brightness,
       Brightness.light,
     );
+    expect(appearance.saved, ThemeMode.light);
   });
 
   testWidgets('Settings stays usable at twice the text size', (tester) async {

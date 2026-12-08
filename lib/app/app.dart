@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khushu/app/appearance/appearance_repository.dart';
 import 'package:khushu/app/screens/settings_screen.dart';
 import 'package:khushu/app/screens/theme_preview_screen.dart';
 import 'package:khushu/app/screens/today_screen.dart';
@@ -93,6 +94,13 @@ class _KhushuAppState extends ConsumerState<KhushuApp>
     invalidatePlanAndHistory(ref, response.payload.occurrenceId);
   }
 
+  /// Applies a new appearance now and remembers it for the next launch. If
+  /// saving fails the choice still holds for this session.
+  void _setThemeMode(ThemeMode mode) {
+    setState(() => _themeMode = mode);
+    ref.read(appearanceRepositoryProvider).save(mode).catchError((Object _) {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final reduceMotion =
@@ -122,12 +130,8 @@ class _KhushuAppState extends ConsumerState<KhushuApp>
         '/': (_) => const TodayScreen(),
         '/choose-city': (_) => const CitySearchScreen(),
         '/history': (_) => const HistoryScreen(),
-        '/settings': (_) => SettingsScreen(
-          onThemeChanged: (mode) => setState(() => _themeMode = mode),
-        ),
-        '/preview': (_) => ThemePreviewScreen(
-          onThemeChanged: (mode) => setState(() => _themeMode = mode),
-        ),
+        '/settings': (_) => SettingsScreen(onThemeChanged: _setThemeMode),
+        '/preview': (_) => ThemePreviewScreen(onThemeChanged: _setThemeMode),
       },
     );
   }

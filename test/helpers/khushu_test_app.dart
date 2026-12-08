@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/app/app.dart';
+import 'package:khushu/app/appearance/appearance_repository.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/schedule/domain/city_record.dart';
 import 'package:khushu/features/schedule/domain/ports.dart';
@@ -37,6 +38,19 @@ const testCities = [
   ),
 ];
 
+/// Keeps the appearance choice in memory and records each save.
+final class InMemoryAppearanceRepository implements AppearanceRepository {
+  InMemoryAppearanceRepository([this.saved]);
+
+  ThemeMode? saved;
+
+  @override
+  Future<ThemeMode?> load() async => saved;
+
+  @override
+  Future<void> save(ThemeMode mode) async => saved = mode;
+}
+
 /// A fixed instant: 09:00 UTC on Sunday 15 November 2026.
 final testNow = DateTime.utc(2026, 11, 15, 9);
 
@@ -47,6 +61,7 @@ Widget khushuTestApp({
   CityDirectory? directory,
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
+  AppearanceRepository? appearance,
   DateTime? now,
   DateTime Function()? clock,
   ThemeMode themeMode = ThemeMode.light,
@@ -66,6 +81,9 @@ Widget khushuTestApp({
       reminderSchedulerProvider.overrideWithValue(
         reminders ?? FakeReminderScheduler(),
       ),
+      appearanceRepositoryProvider.overrideWithValue(
+        appearance ?? InMemoryAppearanceRepository(),
+      ),
     ],
     child: KhushuApp(themeMode: themeMode),
   );
@@ -77,6 +95,7 @@ Future<void> pumpKhushu(
   PrayerTimesProfileRepository? repository,
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
+  AppearanceRepository? appearance,
   DateTime? now,
   DateTime Function()? clock,
   ThemeMode themeMode = ThemeMode.light,
@@ -86,6 +105,7 @@ Future<void> pumpKhushu(
       repository: repository,
       planStore: planStore,
       reminders: reminders,
+      appearance: appearance,
       now: now,
       clock: clock,
       themeMode: themeMode,
