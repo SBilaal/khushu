@@ -56,6 +56,19 @@ String formatSpan(Duration span) {
   ].join(' ');
 }
 
+/// For example `7 – 13 December`, or `30 November – 6 December` across
+/// months. Years are left out; ranges here are at most a week.
+String formatDayRange(
+  ({int year, int month, int day}) start,
+  ({int year, int month, int day}) end,
+) => start.month == end.month
+    ? '${start.day} – ${end.day} ${_months[end.month - 1]}'
+    : '${start.day} ${_months[start.month - 1]} – '
+          '${end.day} ${_months[end.month - 1]}';
+
+/// For example `December 2026`.
+String formatMonthYear(int year, int month) => '${_months[month - 1]} $year';
+
 /// For example `Sunday 15 November 2026`.
 String formatLongDate(int year, int month, int day) {
   final weekday = DateTime.utc(year, month, day).weekday;
