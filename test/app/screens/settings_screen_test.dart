@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khushu/app/widgets/widgets.dart';
 import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
 import 'package:khushu/features/schedule/domain/prayer_times_profile.dart';
@@ -66,6 +67,33 @@ void main() {
     await tester.tap(find.text('Prayer location'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your city'), findsOneWidget);
+  });
+
+  testWidgets('values sit on the trailing edge and the picker is compact', (
+    tester,
+  ) async {
+    await pumpKhushu(tester, repository: savedLondon());
+    await openSettings(tester);
+
+    // Mockup 1k: each value lines up with the row's right edge.
+    for (final value in ['MWL · Standard', 'Off']) {
+      final row = find.ancestor(
+        of: find.text(value),
+        matching: find.byType(KhushuSettingsRow),
+      );
+      expect(
+        tester.getTopRight(find.text(value)).dx,
+        moreOrLessEquals(tester.getTopRight(row).dx, epsilon: 0.5),
+        reason: '$value is right-aligned',
+      );
+    }
+
+    // The appearance track hugs its two choices instead of filling the row.
+    final picker = tester.getSize(
+      find.byType(KhushuSegmentedPicker<ThemeMode>),
+    );
+    final page = tester.getSize(find.byType(Scaffold).last);
+    expect(picker.width, lessThan(page.width * .75));
   });
 
   testWidgets('before setup only the location entry is offered', (

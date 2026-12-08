@@ -153,11 +153,16 @@ class KhushuSettingsRow extends StatelessWidget {
           ),
           if (value != null) ...[
             const SizedBox(width: KhushuSpacing.large),
+            // Align fills the Flexible's share so a short value sits on
+            // the row's trailing edge rather than at the start of its half.
             Flexible(
-              child: Text(
-                value!,
-                textAlign: TextAlign.end,
-                style: type.meta.copyWith(color: colors.textSupport),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  value!,
+                  textAlign: TextAlign.end,
+                  style: type.meta.copyWith(color: colors.textSupport),
+                ),
               ),
             ),
           ],
