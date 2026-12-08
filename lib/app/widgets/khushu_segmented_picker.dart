@@ -4,6 +4,15 @@ import 'package:khushu/app/theme/khushu_elevation.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
 
+/// A small preview dot split diagonally into two colours, such as an
+/// appearance's background and its accent.
+class KhushuSwatch {
+  const KhushuSwatch(this.base, this.accent);
+
+  final Color base;
+  final Color accent;
+}
+
 /// One choice in a [KhushuSegmentedPicker].
 class KhushuSegment<T> {
   const KhushuSegment({required this.value, required this.label, this.swatch});
@@ -11,8 +20,8 @@ class KhushuSegment<T> {
   final T value;
   final String label;
 
-  /// Optional colour dot, such as the appearance preview swatch.
-  final Color? swatch;
+  /// Optional preview dot, such as the appearance swatch.
+  final KhushuSwatch? swatch;
 }
 
 /// A compact pill-track picker for a small set of exclusive choices.
@@ -72,18 +81,10 @@ class KhushuSegmentedPicker<T> extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (option.swatch != null) ...[
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: option.swatch,
-                        shape: BoxShape.circle,
-                        // textSupport, not the faint divider, so a swatch
-                        // close to the chip colour (Night on Night) stays
-                        // visible.
-                        border: Border.all(color: colors.textSupport),
-                      ),
+                  if (option.swatch case final swatch?) ...[
+                    SizedBox.square(
+                      dimension: 12,
+                      child: CustomPaint(painter: _SwatchPainter(swatch)),
                     ),
                     const SizedBox(width: KhushuSpacing.small),
                   ],
@@ -129,4 +130,30 @@ class KhushuSegmentedPicker<T> extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SwatchPainter extends CustomPainter {
+  const _SwatchPainter(this.swatch);
+
+  final KhushuSwatch swatch;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.clipPath(Path()..addOval(rect));
+    canvas.drawRect(rect, Paint()..color = swatch.base);
+    // Accent fills the lower-right half, split along the 45° diagonal.
+    canvas.drawPath(
+      Path()
+        ..moveTo(size.width, 0)
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close(),
+      Paint()..color = swatch.accent,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SwatchPainter old) =>
+      old.swatch.base != swatch.base || old.swatch.accent != swatch.accent;
 }

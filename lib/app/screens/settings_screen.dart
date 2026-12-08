@@ -92,23 +92,32 @@ class SettingsScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(
                 vertical: KhushuSpacing.medium,
               ),
-              child: KhushuSegmentedPicker<ThemeMode>(
-                label: 'Appearance',
-                expand: true,
-                value: night ? ThemeMode.dark : ThemeMode.light,
-                onChanged: onThemeChanged,
-                segments: const [
-                  KhushuSegment(
-                    value: ThemeMode.light,
-                    label: 'Earthbound',
-                    swatch: KhushuPalette.paper,
-                  ),
-                  KhushuSegment(
-                    value: ThemeMode.dark,
-                    label: 'Night',
-                    swatch: KhushuPalette.nightBackground,
-                  ),
-                ],
+              // Compact, as in mockup 1k: the track hugs its two choices.
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: KhushuSegmentedPicker<ThemeMode>(
+                  label: 'Appearance',
+                  value: night ? ThemeMode.dark : ThemeMode.light,
+                  onChanged: onThemeChanged,
+                  segments: const [
+                    KhushuSegment(
+                      value: ThemeMode.light,
+                      label: 'Earthbound',
+                      swatch: KhushuSwatch(
+                        KhushuPalette.paper,
+                        KhushuPalette.forest,
+                      ),
+                    ),
+                    KhushuSegment(
+                      value: ThemeMode.dark,
+                      label: 'Night',
+                      swatch: KhushuSwatch(
+                        KhushuPalette.nightDeep,
+                        KhushuPalette.sage,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const Divider(),
