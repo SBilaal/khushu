@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
+import 'package:khushu/features/plan/presentation/completion_delay_screen.dart';
+import 'package:khushu/features/plan/presentation/plan_screen.dart';
+import 'package:khushu/features/plan/presentation/prayer_time_screen.dart';
 import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart';
 import 'package:khushu/features/schedule/data/iana_zone_converter.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
@@ -31,16 +34,42 @@ void main() {
   );
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
-    await tester.scrollUntilVisible(
-      finder,
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    // Lazy lists build only what is near the viewport; scroll down to
+    // anything not yet built.
+    if (finder.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+    }
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
+
+  DateTime wall(DateTime utc) => zones.wallClock('Europe/London', utc);
+
+  Future<String> ruleShown(WidgetTester tester, Prayer prayer) async {
+    final finder = find.byKey(Key('plan-rule-${prayer.name}'));
+    await tester.scrollUntilVisible(
+      finder,
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    return tester.widget<Text>(finder).data!;
+  }
+
+  Future<void> tapStepper(WidgetTester tester, String tooltip) async {
+    await tester.ensureVisible(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+  }
+
+  String actionTime(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(const Key('action-time'))).data!;
 
   // The next-prayer card's action is rich text ending in an arrow.
   Finder cardAction(String label) =>
@@ -59,13 +88,36 @@ void main() {
     await tester.pumpAndSettle();
 
     await tapVisible(tester, cardAction('Set up reminders'));
-    await tapVisible(tester, find.byKey(const Key('select-dhuhr')));
-    await tapVisible(tester, find.byTooltip('Later Dhuhr reminder'));
-    await tapVisible(tester, find.byTooltip('Later Dhuhr reminder'));
-    expect(find.text('10 min after the start'), findsOneWidget);
-    await tapVisible(tester, find.byKey(const Key('select-asr')));
-    await tapVisible(tester, find.text('Fixed time').last);
-    await tapVisible(tester, find.text('Turn on reminders'));
+    expect(find.text(planHeadline), findsOneWidget);
+    // Editing from Today is not first setup, so there is no step count.
+    expect(find.text('3 / 3'), findsNothing);
+    expect(await ruleShown(tester, Prayer.dhuhr), 'Off');
+
+    // Dhuhr: ten minutes after the calculated start.
+    await tapVisible(tester, find.byKey(const Key('plan-dhuhr')));
+    expect(find.text(prayerTimeHeadline), findsOneWidget);
+    final dhuhrStart = wall(todayTimes[DailyTime.dhuhr]);
+    expect(actionTime(tester), formatClock(dhuhrStart));
+    await tapStepper(tester, 'Later Dhuhr reminder');
+    await tapStepper(tester, 'Later Dhuhr reminder');
+    expect(find.text('+10 min after calculated start'), findsOneWidget);
+    expect(
+      actionTime(tester),
+      formatClock(dhuhrStart.add(const Duration(minutes: 10))),
+    );
+    await tapVisible(tester, find.text('Save for Dhuhr'));
+    expect(await ruleShown(tester, Prayer.dhuhr), '+10 min');
+
+    // Asr: a fixed time, starting from the calculated start.
+    await tapVisible(tester, find.byKey(const Key('plan-asr')));
+    await tester.tap(find.text('Fixed'));
+    await tester.pumpAndSettle();
+    final asrStart = wall(todayTimes[DailyTime.asr]);
+    expect(actionTime(tester), formatClock(asrStart));
+    await tapVisible(tester, find.text('Save for Asr'));
+    expect(await ruleShown(tester, Prayer.asr), formatClock(asrStart));
+
+    await tapVisible(tester, find.text('Save plan'));
 
     expect(store.plan!.rules, {
       Prayer.dhuhr: const OffsetRule(10),
@@ -140,5 +192,138 @@ void main() {
     expect(store.plan, isNull);
     expect(reminders.pending, isEmpty);
     expect(cardAction('Set up reminders'), findsOneWidget);
+  });
+
+  testWidgets('a prayer is switched off, another uses its calculated start, '
+      'and the completion delay changes', (tester) async {
+    final store = InMemoryPlanStore()
+      ..plan = PrayerActionPlan(
+        rules: {
+          Prayer.dhuhr: const OffsetRule(15),
+          Prayer.maghrib: const OffsetRule(10),
+          Prayer.isha: const OffsetRule(0),
+        },
+        arming: ArmingPeriod.recurring,
+        armedAt: testNow,
+      );
+    await pumpKhushu(
+      tester,
+      repository: InMemoryProfileRepository(profile),
+      planStore: store,
+      reminders: FakeReminderScheduler(),
+    );
+    await tester.pumpAndSettle();
+    await tapVisible(tester, cardAction('View plan'));
+
+    expect(await ruleShown(tester, Prayer.isha), 'At start');
+    await tapVisible(tester, find.byTooltip('Turn off Isha reminder'));
+    expect(await ruleShown(tester, Prayer.isha), 'Off');
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('plan-maghrib')),
+      -100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tapVisible(tester, find.byKey(const Key('plan-maghrib')));
+    await tapVisible(tester, find.text('Use calculated start'));
+    expect(await ruleShown(tester, Prayer.maghrib), 'At start');
+
+    // Only Gentle can be chosen until Focused and Strict exist.
+    await tester.scrollUntilVisible(
+      find.text('Strict'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('Not available yet'), findsNWidgets(2));
+
+    await tapVisible(tester, find.byKey(const Key('completion-delay-row')));
+    expect(find.text(completionDelayHeadline), findsOneWidget);
+    expect(find.text('15 min'), findsOneWidget);
+    // The example is the first prayer in the plan: Dhuhr, 15 min late.
+    final preparation = wall(
+      todayTimes[DailyTime.dhuhr],
+    ).add(const Duration(minutes: 15));
+    expect(find.text('Dhuhr preparation'), findsOneWidget);
+    expect(find.text(formatClock(preparation)), findsOneWidget);
+    await tapStepper(tester, 'Ask later');
+    expect(find.text('20 min'), findsOneWidget);
+    expect(
+      find.text(formatClock(preparation.add(const Duration(minutes: 20)))),
+      findsOneWidget,
+    );
+    await tapVisible(tester, find.text('Save'));
+    expect(find.text('20 min later'), findsOneWidget);
+
+    await tapVisible(tester, find.text('Save plan'));
+    expect(store.plan!.rules, {
+      Prayer.dhuhr: const OffsetRule(15),
+      Prayer.maghrib: const OffsetRule(0),
+    });
+    expect(store.plan!.completionDelayMinutes, 20);
+  });
+
+  testWidgets('first setup ends on the plan as step 3', (tester) async {
+    await pumpKhushu(tester, repository: InMemoryProfileRepository());
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'lon');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('England, United Kingdom'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Use this profile'));
+
+    expect(find.text(planHeadline), findsOneWidget);
+    expect(find.text('3 / 3'), findsOneWidget);
+    expect(find.text('Turn off reminders'), findsNothing);
+  });
+
+  testWidgets('plan screens stay usable at twice the text size in Night', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final store = InMemoryPlanStore()
+      ..plan = PrayerActionPlan(
+        rules: {Prayer.isha: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        armedAt: testNow,
+      );
+    await pumpKhushu(
+      tester,
+      repository: InMemoryProfileRepository(profile),
+      planStore: store,
+      themeMode: ThemeMode.dark,
+    );
+    await tester.pumpAndSettle();
+
+    await tapVisible(tester, cardAction('View plan'));
+    await tester.scrollUntilVisible(
+      find.text('Strict'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('plan-asr')),
+      -200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tapVisible(tester, find.byKey(const Key('plan-asr')));
+    await tester.scrollUntilVisible(
+      find.text('Calculated start'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const Key('completion-delay-row')));
+    expect(tester.takeException(), isNull);
   });
 }

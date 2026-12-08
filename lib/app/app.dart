@@ -130,8 +130,9 @@ class _KhushuAppState extends ConsumerState<KhushuApp>
       routes: {
         '/': (_) => const TodayScreen(),
         '/choose-city': (_) => const CitySearchScreen(),
-        '/setup': (_) =>
-            CitySearchScreen(nextStep: (today) => PlanScreen(today: today)),
+        '/setup': (_) => CitySearchScreen(
+          nextStep: (today) => PlanScreen(today: today, onboarding: true),
+        ),
         '/history': (_) => const HistoryScreen(),
         '/settings': (_) => SettingsScreen(onThemeChanged: _setThemeMode),
         '/preview': (_) => ThemePreviewScreen(onThemeChanged: _setThemeMode),

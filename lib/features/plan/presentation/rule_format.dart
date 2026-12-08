@@ -19,3 +19,21 @@ String describePrayerRule(PrayerCustomRule rule) => switch (rule) {
   OffsetRule(:final minutes) => describeOffsetRule(minutes),
   FixedTimeRule() => 'At ${describeFixedRule(rule)}',
 };
+
+/// The compact form for a plan row: `At start`, `+15 min`, `−5 min` or a
+/// fixed `HH:mm`.
+String shortPrayerRule(PrayerCustomRule rule) => switch (rule) {
+  OffsetRule(minutes: 0) => 'At start',
+  OffsetRule(:final minutes) when minutes > 0 => '+$minutes min',
+  OffsetRule(:final minutes) => '−${-minutes} min',
+  FixedTimeRule() => describeFixedRule(rule),
+};
+
+/// The caption under the action time in `1i`.
+String captionPrayerRule(PrayerCustomRule rule) => switch (rule) {
+  OffsetRule(minutes: 0) => 'at calculated start',
+  OffsetRule(:final minutes) when minutes > 0 =>
+    '+$minutes min after calculated start',
+  OffsetRule(:final minutes) => '${-minutes} min before calculated start',
+  FixedTimeRule() => 'same clock time every day',
+};
