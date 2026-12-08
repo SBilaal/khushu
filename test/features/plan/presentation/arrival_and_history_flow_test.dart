@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khushu/app/screens/today_screen.dart';
 import 'package:khushu/features/plan/domain/arrival.dart';
 import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
@@ -94,7 +95,7 @@ void main() {
 
     // Choose 5-minute reminder -> pops back to Today, schedules single follow-up.
     await tapVisible(tester, find.text('Remind me in 5 minutes'));
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text(todayGreeting), findsOneWidget);
     expect(reminders.pending, hasLength(1));
     final followUpReq = reminders.pending.values.single;
     expect(followUpReq.trigger, DeliveryTrigger.followUp);
@@ -113,7 +114,7 @@ void main() {
     // Begin preparation records event, schedules completion prompt, and exits arrival
     // without opening a guided-prayer screen.
     await tapVisible(tester, find.text('Begin preparation'));
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text(todayGreeting), findsOneWidget);
     expect(reminders.pending, hasLength(1));
     final completionReq = reminders.pending.values.single;
     expect(completionReq.trigger, DeliveryTrigger.completionPrompt);
@@ -140,7 +141,7 @@ void main() {
 
     await tapVisible(tester, find.text('I prayed'));
     expect(reminders.pending, isEmpty);
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text(todayGreeting), findsOneWidget);
 
     // Habit history now shows Prayed + factual within-window classification
     // and never makes religious validity/acceptance claims.
@@ -275,13 +276,15 @@ void main() {
       await tester.pumpAndSettle();
 
       // Still on Today, completion prompt scheduled, preparing event recorded.
-      expect(find.text('Today'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Awaiting check-in'),
-        200,
-        scrollable: find.byType(Scrollable).last,
+      expect(find.text(todayGreeting), findsOneWidget);
+      // Today's rhythm shows Dhuhr as Preparing.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('rhythm-dhuhr')),
+          matching: find.text('Preparing'),
+        ),
+        findsOneWidget,
       );
-      expect(find.text('Awaiting check-in'), findsOneWidget);
       expect(store.eventsById.values.single.type, CheckInEventType.preparing);
       expect(
         reminders.pending.values.single.trigger,

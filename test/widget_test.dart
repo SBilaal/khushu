@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khushu/app/screens/today_screen.dart';
 
 import 'helpers/khushu_test_app.dart';
 
@@ -8,7 +9,7 @@ void main() {
     await pumpKhushu(tester);
 
     expect(find.text('khushu\''), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text(todayGreeting), findsOneWidget);
   });
 
   testWidgets('Today inherits the Earthbound paper background', (
@@ -24,14 +25,14 @@ void main() {
   ) async {
     await pumpKhushu(tester);
 
-    final context = tester.element(find.text('Today'));
+    final context = tester.element(find.text(todayGreeting));
     expect(DefaultTextStyle.of(context).style.color, const Color(0xFF344E41));
   });
   testWidgets('Night renders the same shell with paper text', (tester) async {
     await pumpKhushu(tester, themeMode: ThemeMode.dark);
     final context = tester.element(find.byType(Scaffold));
     expect(Theme.of(context).scaffoldBackgroundColor, const Color(0xFF1F342D));
-    final labelContext = tester.element(find.text('Today'));
+    final labelContext = tester.element(find.text(todayGreeting));
     expect(
       DefaultTextStyle.of(labelContext).style.color,
       const Color(0xFFDAD7CD),
@@ -58,7 +59,7 @@ void main() {
     await tester.pump();
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeAnimationDuration, Duration.zero);
-    final context = tester.element(find.text('Today'));
+    final context = tester.element(find.text(todayGreeting));
     expect(
       Theme.of(context).filledButtonTheme.style!.animationDuration,
       Duration.zero,

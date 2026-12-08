@@ -42,6 +42,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The next-prayer card's action is rich text ending in an arrow.
+  Finder cardAction(String label) =>
+      find.textContaining(label, findRichText: true);
+
   testWidgets('a user picks prayers and rules, turns reminders on, and sees '
       'the next reminder on Today', (tester) async {
     final store = InMemoryPlanStore();
@@ -54,7 +58,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tapVisible(tester, find.text('Set up reminders'));
+    await tapVisible(tester, cardAction('Set up reminders'));
     await tapVisible(tester, find.byKey(const Key('select-dhuhr')));
     await tapVisible(tester, find.byTooltip('Later Dhuhr reminder'));
     await tapVisible(tester, find.byTooltip('Later Dhuhr reminder'));
@@ -76,18 +80,17 @@ void main() {
     final dhuhrAction = todayTimes[DailyTime.dhuhr].add(
       const Duration(minutes: 10),
     );
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('reminder-dhuhr-2026-11-15')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
+    // Dhuhr is next, so the card names its reminder time.
     expect(
-      tester
-          .widget<Text>(find.byKey(const Key('reminder-dhuhr-2026-11-15')))
-          .data,
-      '${formatClock(zones.wallClock('Europe/London', dhuhrAction))} today',
+      find.descendant(
+        of: find.byKey(const Key('next-prayer')),
+        matching: find.textContaining(
+          'reminder ${formatClock(zones.wallClock('Europe/London', dhuhrAction))}',
+        ),
+      ),
+      findsOneWidget,
     );
-    expect(find.text('Edit plan'), findsOneWidget);
+    expect(cardAction('View plan'), findsOneWidget);
     expect(find.byKey(const Key('notifications-off')), findsNothing);
   });
 
@@ -131,11 +134,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(reminders.pending, isNotEmpty);
 
-    await tapVisible(tester, find.text('Edit plan'));
+    await tapVisible(tester, cardAction('View plan'));
     await tapVisible(tester, find.text('Turn off reminders'));
 
     expect(store.plan, isNull);
     expect(reminders.pending, isEmpty);
-    expect(find.text('Set up reminders'), findsOneWidget);
+    expect(cardAction('Set up reminders'), findsOneWidget);
   });
 }

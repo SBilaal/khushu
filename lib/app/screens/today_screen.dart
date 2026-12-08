@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khushu/app/theme/khushu_colors.dart';
@@ -5,16 +7,23 @@ import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
 import 'package:khushu/app/widgets/widgets.dart';
 import 'package:khushu/features/plan/application/prayer_action_plan_coordinator.dart';
+import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
+import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
 import 'package:khushu/features/plan/presentation/arrival_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
+import 'package:khushu/features/schedule/domain/daily_schedule.dart';
 import 'package:khushu/features/schedule/presentation/schedule_providers.dart';
 import 'package:khushu/features/schedule/presentation/time_format.dart';
 
-/// Today's offline-calculated schedule, or the first step of setup.
+/// The greeting shown while signed out (visual guideline, adaptation 3).
+const todayGreeting = 'Assalamu alaikum.';
+
+/// Today (mockup `1a`): the next prayer, today's rhythm of the five prayers
+/// with their factual status, or the first step of setup.
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
 
@@ -54,6 +63,35 @@ class TodayScreen extends ConsumerWidget {
   }
 }
 
+/// Date line and greeting, shared by the welcome and the schedule.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.date});
+
+  final LocalDate? date;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.khushuType;
+    final date = this.date;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (date != null) ...[
+          Text(
+            formatDayLine(date.year, date.month, date.day),
+            style: type.meta.copyWith(color: context.khushuColors.textSupport),
+          ),
+          const SizedBox(height: KhushuSpacing.medium),
+        ],
+        Semantics(
+          header: true,
+          child: Text(todayGreeting, style: type.displayWelcome),
+        ),
+      ],
+    );
+  }
+}
+
 class _Welcome extends StatelessWidget {
   const _Welcome();
 
@@ -61,13 +99,12 @@ class _Welcome extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(KhushuSpacing.pageInset),
     children: [
-      Text('Today', style: context.khushuType.displayWelcome),
+      const _Greeting(date: null),
       const SizedBox(height: KhushuSpacing.relatedGap),
-      const Text('Make room for prayer.'),
-      const SizedBox(height: KhushuSpacing.xSmall),
-      const Text(
+      Text(
         'Choose your city to see today\'s prayer times. Everything stays on '
         'this phone, and no account is needed.',
+        style: context.khushuType.bodyLarge,
       ),
       const SizedBox(height: KhushuSpacing.sectionGap),
       FilledButton(
@@ -78,296 +115,238 @@ class _Welcome extends StatelessWidget {
   );
 }
 
-class _Schedule extends ConsumerWidget {
+class _Schedule extends ConsumerStatefulWidget {
   const _Schedule({required this.today});
 
   final TodaySchedule today;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Schedule> createState() => _ScheduleState();
+}
+
+class _ScheduleState extends ConsumerState<_Schedule> {
+  // "Begins in …" and Later/arrived states move with the clock.
+  late final Timer _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  void _openPlan(PlanStatus? status) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          PlanScreen(today: widget.today.schedule, current: status?.plan),
+    ),
+  );
+
+  void _openArrival(OccurrenceSnapshot snapshot) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ArrivalScreen(occurrenceId: snapshot.id),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
     final type = context.khushuType;
     final colors = context.khushuColors;
     final zones = ref.watch(zoneConverterProvider);
-    final (:profile, :schedule) = today;
-    final exact = profile.settings.rounding == TimeRounding.none;
-    return ListView(
-      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
-      children: [
-        Text('Today', style: type.displayWelcome),
-        const SizedBox(height: KhushuSpacing.small),
-        Text(profile.location.label, style: type.bodyLarge),
-        Text(
-          formatLongDate(
-            schedule.date.year,
-            schedule.date.month,
-            schedule.date.day,
-          ),
-          style: type.meta.copyWith(color: colors.textPrimary),
-        ),
-        const SizedBox(height: KhushuSpacing.sectionGap),
-        for (final time in DailyTime.values) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: KhushuSpacing.medium),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text(
-                    time.label,
-                    style: time == DailyTime.sunrise
-                        ? type.bodyLarge
-                        : type.titleSection,
-                  ),
-                ),
-                Text(
-                  (exact ? formatClockWithSeconds : formatClock)(
-                    zones.wallClock(schedule.timeZone, schedule[time]),
-                  ),
-                  key: Key('time-${time.name}'),
-                  style: type.displayPrayer,
-                ),
-              ],
-            ),
-          ),
-          if (time != DailyTime.isha) const Divider(),
-        ],
-        const SizedBox(height: KhushuSpacing.sectionGap),
-        Text(
-          '${profile.settings.method.label} · '
-          '${profile.settings.madhhab.label} Asr · calculated on this phone',
-          style: type.body,
-        ),
-        const SizedBox(height: KhushuSpacing.sectionGap),
-        _AwaitingSection(today: today),
-        _PlanSection(today: today),
-      ],
-    );
-  }
-}
-
-/// Occurrences whose planned time has arrived and are awaiting a voluntary
-/// check-in (`unresolved` or `preparing`).
-class _AwaitingSection extends ConsumerWidget {
-  const _AwaitingSection({required this.today});
-
-  final TodaySchedule today;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)();
+    final planStatus = ref.watch(planStatusProvider);
+    final status = planStatus.value;
     final history = ref.watch(habitHistoryProvider).value;
-    if (history == null) return const SizedBox.shrink();
-    final awaiting = history.entries.where((e) => e.canRespond).toList();
-    if (awaiting.isEmpty) return const SizedBox.shrink();
+    final (:profile, :schedule) = widget.today;
+    final date = schedule.date;
+    final exact = profile.settings.rounding == TimeRounding.none;
+    String clock(DateTime instant) => (exact
+        ? formatClockWithSeconds
+        : formatClock)(zones.wallClock(schedule.timeZone, instant));
 
-    final type = context.khushuType;
-    final zones = ref.watch(zoneConverterProvider);
-    final todayDate = today.schedule.date;
+    // The next prayer today, or tomorrow's Fajr once Isha has begun.
+    final upcomingToday = Prayer.values.where(
+      (p) => schedule[p.time].isAfter(now),
+    );
+    final (nextPrayer, nextDate, nextAt) = upcomingToday.isNotEmpty
+        ? (upcomingToday.first, date, schedule[upcomingToday.first.time])
+        : (
+            Prayer.fajr,
+            date.addDays(1),
+            ref
+                .watch(calculatorProvider)
+                .calculate(profile, date.addDays(1))[DailyTime.fajr],
+          );
+    final nextReminder = status?.upcoming
+        .where(
+          (r) =>
+              r.delivery.trigger == DeliveryTrigger.arrival &&
+              r.occurrence.prayer == nextPrayer &&
+              r.occurrence.localDate == nextDate,
+        )
+        .firstOrNull;
+    final detail = [
+      if (nextDate != date) 'Tomorrow',
+      'Begins in ${formatSpan(nextAt.difference(now))}',
+      if (nextReminder != null)
+        'reminder ${formatClock(zones.wallClock(nextReminder.occurrence.occurrence.timeZone, nextReminder.delivery.at))}',
+    ].join(' · ');
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    HabitOccurrenceEntry? entryFor(Prayer prayer) => history?.entries
+        .where(
+          (e) => e.snapshot.prayer == prayer && e.snapshot.localDate == date,
+        )
+        .firstOrNull;
+    bool remindedLaterToday(Prayer prayer) =>
+        status?.upcoming.any(
+          (r) =>
+              r.occurrence.prayer == prayer && r.occurrence.localDate == date,
+        ) ??
+        false;
+
+    // Check-ins still open from earlier days; today's appear in the rhythm.
+    final earlierOpen =
+        history?.entries
+            .where((e) => e.canRespond && e.snapshot.localDate != date)
+            .toList() ??
+        const <HabitOccurrenceEntry>[];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        KhushuSpacing.pageInset,
+        KhushuSpacing.medium,
+        KhushuSpacing.pageInset,
+        KhushuSpacing.pageInset,
+      ),
       children: [
-        Text('Awaiting check-in', style: type.titleSection),
-        const SizedBox(height: KhushuSpacing.small),
-        for (final (i, entry) in awaiting.indexed) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: KhushuSpacing.small),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(entry.snapshot.prayer.label, style: type.bodyLarge),
-                      Text(
-                        '${entry.status.label} · '
-                        '${formatClock(zones.wallClock(entry.snapshot.occurrence.timeZone, entry.snapshot.actionAt))}'
-                        '${entry.snapshot.localDate == todayDate ? '' : ' · ${formatShortDate(entry.snapshot.localDate.year, entry.snapshot.localDate.month, entry.snapshot.localDate.day)}'}',
-                        style: type.meta,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: KhushuSpacing.small),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          ArrivalScreen(occurrenceId: entry.snapshot.id),
-                    ),
-                  ),
-                  child: const Text('Respond'),
-                ),
-              ],
-            ),
+        _Greeting(date: date),
+        const SizedBox(height: KhushuSpacing.sectionGap),
+        KhushuNextPrayerCard(
+          key: const Key('next-prayer'),
+          prayer: nextPrayer.label,
+          time: clock(nextAt),
+          detail: detail,
+          actionLabel: status?.plan == null ? 'Set up reminders' : 'View plan',
+          onAction: planStatus.isLoading ? null : () => _openPlan(status),
+        ),
+        ..._planNotes(context, planStatus),
+        const SizedBox(height: KhushuSpacing.sectionGap),
+        const KhushuSectionHeading(title: 'Today\'s rhythm'),
+        const Divider(),
+        for (final prayer in Prayer.values)
+          _rhythmRow(
+            prayer: prayer,
+            time: clock(schedule[prayer.time]),
+            entry: entryFor(prayer),
+            arrived: !schedule[prayer.time].isAfter(now),
+            remindedLater: remindedLaterToday(prayer),
           ),
-          if (i < awaiting.length - 1) const Divider(),
+        if (earlierOpen.isNotEmpty) ...[
+          const SizedBox(height: KhushuSpacing.sectionGap),
+          const KhushuSectionHeading(title: 'Awaiting check-in'),
+          const Divider(),
+          for (final entry in earlierOpen)
+            KhushuPrayerRow(
+              name: entry.snapshot.prayer.label,
+              time: formatShortDate(
+                entry.snapshot.localDate.year,
+                entry.snapshot.localDate.month,
+                entry.snapshot.localDate.day,
+              ),
+              status: _markFor(entry.status),
+              onTap: () => _openArrival(entry.snapshot),
+            ),
         ],
         const SizedBox(height: KhushuSpacing.sectionGap),
+        Text(
+          '${profile.location.label} · ${profile.settings.method.label} · '
+          '${profile.settings.madhhab.label} Asr · calculated on this phone',
+          key: const Key('provenance'),
+          style: type.meta.copyWith(color: colors.textSupport),
+        ),
       ],
     );
   }
-}
 
-/// The personal action plan: its upcoming reminders, or an invitation to
-/// set one up.
-class _PlanSection extends ConsumerWidget {
-  const _PlanSection({required this.today});
+  Widget _rhythmRow({
+    required Prayer prayer,
+    required String time,
+    required HabitOccurrenceEntry? entry,
+    required bool arrived,
+    required bool remindedLater,
+  }) {
+    final row = switch (entry) {
+      final entry? => KhushuPrayerRow(
+        name: prayer.label,
+        time: time,
+        status: _markFor(entry.status),
+        onTap: entry.canRespond ? () => _openArrival(entry.snapshot) : null,
+      ),
+      // Not yet begun, or a reminder is still to come.
+      null when !arrived || remindedLater => KhushuPrayerRow(
+        name: prayer.label,
+        time: time,
+      ),
+      // Begun with no planned reminder, so there is nothing to record.
+      null => KhushuPrayerRow(
+        name: prayer.label,
+        time: time,
+        stateLabel: 'No reminder',
+      ),
+    };
+    return KeyedSubtree(key: Key('rhythm-${prayer.name}'), child: row);
+  }
 
-  final TodaySchedule today;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  List<Widget> _planNotes(
+    BuildContext context,
+    AsyncValue<PlanStatus> planStatus,
+  ) {
     final type = context.khushuType;
-    final status = ref.watch(planStatusProvider);
-    final zones = ref.watch(zoneConverterProvider);
-    final todayDate = today.schedule.date;
-
-    void openPlan(PlanStatus? current) => Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            PlanScreen(today: today.schedule, current: current?.plan),
+    final colors = context.khushuColors;
+    Widget note(String text, {Key? key, Color? color}) => Padding(
+      padding: const EdgeInsets.only(top: KhushuSpacing.medium),
+      child: Text(
+        text,
+        key: key,
+        style: type.body.copyWith(color: color ?? colors.textSupport),
       ),
     );
-
-    String when(UpcomingReminder reminder) {
-      final occurrence = reminder.occurrence.occurrence;
-      final wall = zones.wallClock(occurrence.timeZone, reminder.delivery.at);
-      final day = switch (occurrence.localDate) {
-        final d when d == todayDate => 'today',
-        final d when d == todayDate.addDays(1) => 'tomorrow',
-        final d => formatShortDate(d.year, d.month, d.day),
-      };
-      return '${formatClock(wall)} $day';
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Prayer plan', style: type.titleSection),
-        const SizedBox(height: KhushuSpacing.xSmall),
-        ...status.when(
-          loading: () => [const LinearProgressIndicator()],
-          error: (_, _) => [
-            Text(
-              'Your reminders could not be updated. Reopen Khushu\' to try '
-              'again.',
-              style: type.body,
-            ),
-          ],
-          data: (status) => [
-            if (status.plan == null)
-              Text(
-                'Get a reminder at your own time for the prayers you choose.',
-                style: type.body,
-              )
-            else ...[
-              Text(
-                '${status.plan!.tier.label} reminders · '
-                '${status.plan!.arming.label.toLowerCase()}',
-                style: type.body,
-              ),
-              if (!status.notificationsAllowed) ...[
-                const SizedBox(height: KhushuSpacing.small),
-                Text(
-                  'Notifications are off for Khushu\', so reminders will not '
-                  'appear. You can turn them on in your phone\'s settings.',
-                  key: const Key('notifications-off'),
-                  style: type.body.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ],
-              const SizedBox(height: KhushuSpacing.small),
-              if (status.finished)
-                Text(
-                  'This plan has no reminders left. Set it again when you '
-                  'are ready.',
-                  style: type.body,
-                )
-              else
-                for (final reminder in status.upcoming.take(3))
-                  if (reminder.delivery.trigger == DeliveryTrigger.arrival)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: KhushuSpacing.xSmall,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              reminder.occurrence.prayer.label,
-                              style: type.bodyLarge,
-                            ),
-                          ),
-                          Text(
-                            when(reminder),
-                            key: Key(
-                              'reminder-${reminder.occurrence.prayer.name}-'
-                              '${reminder.occurrence.localDate}',
-                            ),
-                            style: type.meta,
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    InkWell(
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ArrivalScreen(
-                            occurrenceId: reminder.occurrence.id,
-                          ),
-                        ),
-                      ),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: KhushuSpacing.touchMin,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(switch (reminder.delivery.trigger) {
-                                DeliveryTrigger.followUp =>
-                                  '${reminder.occurrence.prayer.label} · follow-up',
-                                DeliveryTrigger.completionPrompt =>
-                                  '${reminder.occurrence.prayer.label} · check-in',
-                                DeliveryTrigger.arrival =>
-                                  reminder.occurrence.prayer.label,
-                              }, style: type.bodyLarge),
-                            ),
-                            Text(
-                              when(reminder),
-                              key: Key(
-                                'delivery-${reminder.delivery.trigger.name}-'
-                                '${reminder.occurrence.prayer.name}-'
-                                '${reminder.occurrence.localDate}',
-                              ),
-                              style: type.meta,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-            ],
-            const SizedBox(height: KhushuSpacing.relatedGap),
-            OutlinedButton(
-              onPressed: () => openPlan(status),
-              child: Text(
-                status.plan == null ? 'Set up reminders' : 'Edit plan',
-              ),
-            ),
-            const SizedBox(height: KhushuSpacing.small),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pushNamed('/history'),
-              child: const Text('Habit history'),
-            ),
-          ],
+    return planStatus.when(
+      loading: () => const [],
+      error: (_, _) => [
+        note(
+          'Your reminders could not be updated. Reopen Khushu\' to try again.',
         ),
+      ],
+      data: (status) => [
+        // A quiet line until 05 replaces the card with the 6c state.
+        if (status.plan != null && !status.notificationsAllowed)
+          note(
+            'Notifications are off for Khushu\', so reminders will not '
+            'appear. You can turn them on in your phone\'s settings.',
+            key: const Key('notifications-off'),
+            color: Theme.of(context).colorScheme.error,
+          ),
+        if (status.finished)
+          note(
+            'This plan has no reminders left. Set it again when you are '
+            'ready.',
+          ),
       ],
     );
   }
 }
+
+KhushuStatus _markFor(PrayerStatus status) => switch (status) {
+  PrayerStatus.prayed => KhushuStatus.prayed,
+  PrayerStatus.preparing => KhushuStatus.preparing,
+  PrayerStatus.unresolved => KhushuStatus.unresolved,
+};
 
 class _Message extends StatelessWidget {
   const _Message(this.text);
