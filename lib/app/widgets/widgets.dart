@@ -9,3 +9,4 @@ export 'khushu_brand.dart';
 export 'khushu_layout_widgets.dart';
 export 'khushu_prayer.dart';
 export 'khushu_segmented_picker.dart';
+export 'khushu_onboarding.dart';

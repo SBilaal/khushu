@@ -12,6 +12,7 @@ import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/presentation/arrival_screen.dart';
 import 'package:khushu/features/plan/presentation/history_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
+import 'package:khushu/features/plan/presentation/plan_screen.dart';
 import 'package:khushu/features/schedule/presentation/city_search_screen.dart';
 
 class KhushuApp extends ConsumerStatefulWidget {
@@ -129,6 +130,8 @@ class _KhushuAppState extends ConsumerState<KhushuApp>
       routes: {
         '/': (_) => const TodayScreen(),
         '/choose-city': (_) => const CitySearchScreen(),
+        '/setup': (_) =>
+            CitySearchScreen(nextStep: (today) => PlanScreen(today: today)),
         '/history': (_) => const HistoryScreen(),
         '/settings': (_) => SettingsScreen(onThemeChanged: _setThemeMode),
         '/preview': (_) => ThemePreviewScreen(onThemeChanged: _setThemeMode),
