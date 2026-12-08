@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
+import 'package:khushu/app/widgets/widgets.dart';
 import 'package:khushu/features/plan/application/prayer_action_plan_coordinator.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/presentation/arrival_screen.dart';
@@ -10,7 +11,6 @@ import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
-import 'package:khushu/features/schedule/presentation/calculation_settings_screen.dart';
 import 'package:khushu/features/schedule/presentation/schedule_providers.dart';
 import 'package:khushu/features/schedule/presentation/time_format.dart';
 
@@ -23,7 +23,9 @@ class TodayScreen extends ConsumerWidget {
     final today = ref.watch(todayScheduleProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text("khushu'"),
+        centerTitle: false,
+        titleSpacing: KhushuSpacing.pageInset,
+        title: const KhushuWordmark(variant: KhushuWordmarkVariant.dot),
         actions: [
           IconButton(
             tooltip: 'Habit history',
@@ -31,10 +33,11 @@ class TodayScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pushNamed('/history'),
           ),
           IconButton(
-            tooltip: 'Appearance preview',
-            icon: const Icon(Icons.palette_outlined),
-            onPressed: () => Navigator.of(context).pushNamed('/preview'),
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).pushNamed('/settings'),
           ),
+          const SizedBox(width: KhushuSpacing.small),
         ],
       ),
       body: SafeArea(
@@ -134,19 +137,6 @@ class _Schedule extends ConsumerWidget {
           '${profile.settings.method.label} · '
           '${profile.settings.madhhab.label} Asr · calculated on this phone',
           style: type.body,
-        ),
-        const SizedBox(height: KhushuSpacing.relatedGap),
-        OutlinedButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CalculationSettingsScreen(
-                location: profile.location,
-                timeZone: profile.timeZone,
-                initialSettings: profile.settings,
-              ),
-            ),
-          ),
-          child: const Text('Calculation settings'),
         ),
         const SizedBox(height: KhushuSpacing.sectionGap),
         _AwaitingSection(today: today),

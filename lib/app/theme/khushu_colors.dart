@@ -12,6 +12,7 @@ class KhushuColors extends ThemeExtension<KhushuColors> {
     required this.accentSurface,
     required this.textPrimary,
     required this.textSecondary,
+    required this.textSupport,
     required this.textEmphasis,
     required this.textOnFocus,
     required this.textOnFocusMuted,
@@ -40,6 +41,11 @@ class KhushuColors extends ThemeExtension<KhushuColors> {
   final Color accentSurface;
   final Color textPrimary;
   final Color textSecondary;
+
+  /// Secondary text that stays WCAG AA-readable at small sizes. Earthbound
+  /// uses pine because moss on paper measures about 3.11:1; Night keeps its
+  /// sage-pale secondary tone, which already passes.
+  final Color textSupport;
   final Color textEmphasis;
   final Color textOnFocus;
   final Color textOnFocusMuted;
@@ -68,6 +74,7 @@ class KhushuColors extends ThemeExtension<KhushuColors> {
     accentSurface: KhushuPalette.sageSoft,
     textPrimary: KhushuPalette.pine,
     textSecondary: KhushuPalette.moss,
+    textSupport: KhushuPalette.pine,
     textEmphasis: KhushuPalette.forest,
     textOnFocus: KhushuPalette.paper,
     textOnFocusMuted: KhushuPalette.paper.withValues(alpha: .62),
@@ -97,6 +104,7 @@ class KhushuColors extends ThemeExtension<KhushuColors> {
     accentSurface: KhushuPalette.nightSageSoft,
     textPrimary: KhushuPalette.paper,
     textSecondary: KhushuPalette.sagePale,
+    textSupport: KhushuPalette.sagePale,
     textEmphasis: KhushuPalette.sage,
     textOnFocus: KhushuPalette.paper,
     textOnFocusMuted: KhushuPalette.paper.withValues(alpha: .62),
@@ -127,6 +135,7 @@ class KhushuColors extends ThemeExtension<KhushuColors> {
     Color? accentSurface,
     Color? textPrimary,
     Color? textSecondary,
+    Color? textSupport,
     Color? textEmphasis,
     Color? textOnFocus,
     Color? textOnFocusMuted,
@@ -154,6 +163,7 @@ class KhushuColors extends ThemeExtension<KhushuColors> {
     accentSurface: accentSurface ?? this.accentSurface,
     textPrimary: textPrimary ?? this.textPrimary,
     textSecondary: textSecondary ?? this.textSecondary,
+    textSupport: textSupport ?? this.textSupport,
     textEmphasis: textEmphasis ?? this.textEmphasis,
     textOnFocus: textOnFocus ?? this.textOnFocus,
     textOnFocusMuted: textOnFocusMuted ?? this.textOnFocusMuted,
@@ -187,6 +197,7 @@ class KhushuColors extends ThemeExtension<KhushuColors> {
       accentSurface: Color.lerp(accentSurface, other.accentSurface, t)!,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      textSupport: Color.lerp(textSupport, other.textSupport, t)!,
       textEmphasis: Color.lerp(textEmphasis, other.textEmphasis, t)!,
       textOnFocus: Color.lerp(textOnFocus, other.textOnFocus, t)!,
       textOnFocusMuted: Color.lerp(

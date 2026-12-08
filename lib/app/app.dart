@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khushu/app/screens/settings_screen.dart';
 import 'package:khushu/app/screens/theme_preview_screen.dart';
 import 'package:khushu/app/screens/today_screen.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
@@ -121,6 +122,9 @@ class _KhushuAppState extends ConsumerState<KhushuApp>
         '/': (_) => const TodayScreen(),
         '/choose-city': (_) => const CitySearchScreen(),
         '/history': (_) => const HistoryScreen(),
+        '/settings': (_) => SettingsScreen(
+          onThemeChanged: (mode) => setState(() => _themeMode = mode),
+        ),
         '/preview': (_) => ThemePreviewScreen(
           onThemeChanged: (mode) => setState(() => _themeMode = mode),
         ),

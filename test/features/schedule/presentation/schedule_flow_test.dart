@@ -126,7 +126,10 @@ void main() {
     );
     await pumpKhushu(tester, repository: repository);
 
-    await tapVisible(tester, find.text('Calculation settings'));
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calculation'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(AsrMadhhab.standard.label));
     await tester.pumpAndSettle();
     await tester.tap(find.text(AsrMadhhab.hanafi.label).last);
@@ -174,7 +177,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapVisible(tester, find.text('Save and show today'));
     await tester.scrollUntilVisible(
-      find.text('Calculation settings'),
+      find.text('Habit history'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
