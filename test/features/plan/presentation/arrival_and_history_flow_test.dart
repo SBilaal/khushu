@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/app/screens/today_screen.dart';
+import 'package:khushu/features/plan/presentation/history_screen.dart';
 import 'package:khushu/features/plan/domain/arrival.dart';
 import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
@@ -35,6 +36,26 @@ void main() {
   }
 
   final sunday = const LocalDate(2026, 11, 15);
+
+  // The number beside [label] in History's count card.
+  String shownCount(WidgetTester tester, String label) {
+    final row = find.ancestor(
+      of: find.descendant(
+        of: find.byKey(const Key('history-counts')),
+        matching: find.text(label),
+      ),
+      matching: find.byType(Row),
+    );
+    return tester
+        .widgetList<Text>(
+          find.descendant(of: row.first, matching: find.byType(Text)),
+        )
+        .last
+        .data!;
+  }
+
+  Finder inSheet(Finder finder) =>
+      find.descendant(of: find.byType(BottomSheet), matching: finder);
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(
@@ -88,7 +109,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Dhuhr'), findsWidgets);
+    // Mockup 1b: eyebrow, headline and the prayer with the time.
+    expect(find.text('IT IS TIME FOR DHUHR'), findsOneWidget);
+    expect(find.text('Make room for prayer.'), findsOneWidget);
+    expect(find.textContaining('DHUHR · '), findsOneWidget);
     expect(find.text('Begin preparation'), findsOneWidget);
     expect(find.text('I prayed'), findsOneWidget);
     expect(find.text('Remind me in 5 minutes'), findsOneWidget);
@@ -110,6 +134,9 @@ void main() {
     expect(find.text('Begin preparation'), findsOneWidget);
     expect(find.text('I prayed'), findsOneWidget);
     expect(find.text('Remind me in 5 minutes'), findsNothing);
+    // Mockup 1c: the follow-up says so and that the reminder is used.
+    expect(find.text('Still room to prepare.'), findsOneWidget);
+    expect(find.text('REMINDER ALREADY USED'), findsOneWidget);
 
     // Begin preparation records event, schedules completion prompt, and exits arrival
     // without opening a guided-prayer screen.
@@ -123,9 +150,17 @@ void main() {
     // Habit history shows Preparing with NO timing classification.
     await tester.tap(find.byTooltip('Habit history'));
     await tester.pumpAndSettle();
-    expect(find.text('Habit history'), findsOneWidget);
-    expect(find.text('Preparing'), findsWidgets);
-    expect(find.text('Recorded within calculated window'), findsNothing);
+    expect(find.text(historyHeadline), findsOneWidget);
+    expect(shownCount(tester, 'Preparing now'), '1');
+    expect(shownCount(tester, 'Preparation started by your plan'), '1');
+    expect(shownCount(tester, 'Recorded within calculated window'), '0');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('week-dhuhr')),
+        matching: find.byKey(const ValueKey('status-mark-preparing')),
+      ),
+      findsOneWidget,
+    );
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -147,8 +182,14 @@ void main() {
     // and never makes religious validity/acceptance claims.
     await tester.tap(find.byTooltip('Habit history'));
     await tester.pumpAndSettle();
-    expect(find.text('Prayed'), findsWidgets);
-    expect(find.text('Recorded within calculated window'), findsOneWidget);
+    expect(shownCount(tester, 'Recorded within calculated window'), '1');
+    await tester.tap(find.byKey(const Key('week-dhuhr')));
+    await tester.pumpAndSettle();
+    expect(inSheet(find.text('Dhuhr · Prayed')), findsOneWidget);
+    expect(
+      inSheet(find.text('Recorded within calculated window')),
+      findsOneWidget,
+    );
     for (final forbidden in [
       'valid',
       'validity',
@@ -207,7 +248,10 @@ void main() {
       await tester.tap(find.byTooltip('Habit history'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Unresolved'), findsWidgets);
+      expect(shownCount(tester, 'Unresolved'), '1');
+      // The week row opens the saved snapshot (adaptation 4).
+      await tapVisible(tester, find.byKey(const Key('week-asr')));
+      expect(inSheet(find.text('Asr · Unresolved')), findsOneWidget);
       expect(
         find.textContaining(
           '${formatClock(zones.wallClock(london.timeZone, standardAsr))}–'
@@ -218,24 +262,38 @@ void main() {
       expect(find.textContaining(AsrMadhhab.standard.label), findsOneWidget);
 
       // Record check-in directly for this unresolved occurrence.
-      await tapVisible(tester, find.text('Respond'));
+      await tester.tap(find.text('Record check-in'));
+      await tester.pumpAndSettle();
       expect(find.text('Begin preparation'), findsNothing);
       expect(find.text('Remind me in 5 minutes'), findsNothing);
       await tapVisible(tester, find.text('I prayed'));
 
-      // Popping ArrivalScreen returns directly to the updated HistoryScreen.
-      expect(find.text('Habit history'), findsOneWidget);
-      expect(find.text('Recorded within calculated window'), findsOneWidget);
-      expect(find.textContaining('By planned time:'), findsOneWidget);
+      // Popping ArrivalScreen returns to the sheet, updated in place, over
+      // the updated History; the original Standard snapshot is kept.
+      expect(inSheet(find.text('Asr · Prayed')), findsOneWidget);
+      expect(
+        inSheet(find.text('Recorded within calculated window')),
+        findsOneWidget,
+      );
       expect(find.textContaining(AsrMadhhab.standard.label), findsOneWidget);
+      expect(find.text('Record check-in'), findsNothing);
+      expect(find.textContaining('By planned time:'), findsOneWidget);
+      expect(shownCount(tester, 'Recorded within calculated window'), '1');
+      expect(shownCount(tester, 'Unresolved'), '0');
 
-      // Week/month and prayer filters work cleanly.
-      await tester.tap(find.text('This week'));
+      // The month view counts the same check-in.
+      await tester.tapAt(const Offset(10, 10)); // dismiss the sheet
       await tester.pumpAndSettle();
-      expect(find.text('Recorded within calculated window'), findsOneWidget);
-      await tester.tap(find.text('Fajr'));
+      await tester.tap(find.text('Month'));
       await tester.pumpAndSettle();
-      expect(find.text('No occurrences yet'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('November 2026 · 15 days so far'),
+        -200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('November 2026 · 15 days so far'), findsOneWidget);
+      expect(shownCount(tester, 'Recorded within calculated window'), '1');
+      expect(find.byKey(const Key('month-15')), findsOneWidget);
     },
   );
 
@@ -354,7 +412,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Habit history'));
       await tester.pumpAndSettle();
-      expect(find.text('Habit history'), findsOneWidget);
+      expect(find.text(historyHeadline), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Month'));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },
   );

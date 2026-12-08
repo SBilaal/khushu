@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/khushu_colors.dart';
 import '../../../app/theme/khushu_layout.dart';
 import '../../../app/theme/khushu_typography.dart';
+import '../../../app/widgets/widgets.dart';
 import '../../schedule/presentation/schedule_providers.dart';
 import '../../schedule/presentation/time_format.dart';
 import '../domain/arrival.dart';
@@ -56,6 +57,7 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
     final type = context.khushuType;
     final zones = ref.watch(zoneConverterProvider);
     final promptAsync = ref.watch(arrivalPromptProvider(widget.occurrenceId));
+    final now = ref.watch(clockProvider)();
     final primaryButtonStyle = FilledButton.styleFrom(
       backgroundColor: colors.arrivalAction,
       foregroundColor: colors.arrivalActionText,
@@ -63,9 +65,33 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
 
     return Scaffold(
       backgroundColor: colors.arrivalBackground,
+      // A back arrow is kept (unlike the mockup) so Arrival can always be
+      // left without answering.
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: colors.arrivalText,
+        titleSpacing: 0,
+        title: Semantics(
+          label: "khushu'",
+          excludeSemantics: true,
+          child: Text(
+            "KHUSHU'",
+            style: type.wordmark.copyWith(color: colors.arrivalText),
+          ),
+        ),
+        actions: [
+          if (promptAsync.value case final prompt?)
+            Padding(
+              padding: const EdgeInsets.only(right: KhushuSpacing.pageInset),
+              child: Center(
+                child: Text(
+                  '${prompt.snapshot.prayer.label.toUpperCase()} · '
+                  '${formatClock(zones.wallClock(prompt.snapshot.occurrence.timeZone, now))}',
+                  style: type.meta.copyWith(color: colors.arrivalTextMuted),
+                ),
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         child: promptAsync.when(
@@ -103,177 +129,229 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
 
             final snapshot = prompt.snapshot;
             final occurrence = snapshot.occurrence;
-            final startWall = zones.wallClock(
-              occurrence.timeZone,
+            String wall(DateTime instant) =>
+                formatClock(zones.wallClock(occurrence.timeZone, instant));
+            final prayer = snapshot.prayer.label;
+            final beforeStart = occurrence.actionAt.isBefore(
               occurrence.calculatedStart,
             );
-            final endWall = zones.wallClock(
-              occurrence.timeZone,
-              occurrence.windowEnd,
-            );
-            final actionWall = zones.wallClock(
-              occurrence.timeZone,
-              occurrence.actionAt,
-            );
 
-            final eyebrow = prompt.status == PrayerStatus.prayed
-                ? 'CHECK-IN RECORDED'
-                : switch (prompt.stage) {
-                    DeliveryTrigger.arrival => 'ARRIVAL REMINDER',
-                    DeliveryTrigger.followUp => 'FIVE-MINUTE FOLLOW-UP',
-                    DeliveryTrigger.completionPrompt => 'COMPLETION CHECK-IN',
-                  };
-
-            final guidance = switch (prompt.status) {
-              PrayerStatus.prayed =>
-                'Check-in recorded at '
-                    '${formatClock(zones.wallClock(occurrence.timeZone, prompt.prayedEvent!.recordedAt))}.',
-              PrayerStatus.preparing =>
-                'Have you finished ${snapshot.prayer.label}? Record a '
-                    'voluntary check-in when ready.',
-              PrayerStatus.unresolved =>
-                prompt.stage == DeliveryTrigger.followUp
-                    ? 'Your five-minute follow-up. Begin preparation or '
-                          'record a check-in when you are ready.'
-                    : !prompt.canScheduleFollowUpWork
-                    ? 'Record a voluntary check-in for this occurrence when '
-                          'ready.'
-                    : 'Take a moment to step away when you are ready.',
+            // Copy per state (mockups 1b/1c). Factual, never a judgement.
+            final (eyebrow, headline, body) = switch (prompt.status) {
+              PrayerStatus.prayed => (
+                'Check-in recorded',
+                'Recorded.',
+                'Check-in recorded at ${wall(prompt.prayedEvent!.recordedAt)}.',
+              ),
+              PrayerStatus.preparing => (
+                'Preparation started',
+                'Have you prayed?',
+                'Record it when you are ready. No reply is fine.',
+              ),
+              PrayerStatus.unresolved when !prompt.canScheduleFollowUpWork => (
+                'Still open',
+                '$prayer is unresolved.',
+                'Record a check-in when you are ready. Nothing is guessed.',
+              ),
+              PrayerStatus.unresolved
+                  when prompt.stage == DeliveryTrigger.followUp =>
+                (
+                  'Five minutes have passed',
+                  'Still room to prepare.',
+                  'This is the last reminder for $prayer. Choose whichever '
+                      'is true.',
+                ),
+              PrayerStatus.unresolved => (
+                beforeStart
+                    ? '$prayer begins at ${wall(occurrence.calculatedStart)}'
+                    : 'It is time for $prayer',
+                'Make room for prayer.',
+                'A quiet cue to begin preparing. Nothing else needs your '
+                    'attention here.',
+              ),
             };
+
+            final provenance =
+                'Calculated ${wall(occurrence.calculatedStart)} · window '
+                '${wall(occurrence.calculatedStart)}–${wall(occurrence.windowEnd)}'
+                ' · planned ${wall(occurrence.actionAt)} '
+                '(${describePrayerRule(occurrence.rule)})';
 
             final hasPreparationAction = prompt.availableActions.contains(
               ArrivalAction.beginPreparation,
             );
+            final reminderUsed =
+                prompt.status == PrayerStatus.unresolved &&
+                prompt.stage == DeliveryTrigger.followUp;
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(KhushuSpacing.pageInset),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    eyebrow,
-                    style: type.eyebrow.copyWith(
-                      color: colors.arrivalTextMuted,
+            Widget actionButton(ArrivalAction action) {
+              final onPressed = _submitting ? null : () => _perform(action);
+              return switch (action) {
+                ArrivalAction.beginPreparation => FilledButton(
+                  style: primaryButtonStyle,
+                  onPressed: onPressed,
+                  child: Text(action.label),
+                ),
+                ArrivalAction.prayed when hasPreparationAction =>
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.arrivalText,
+                      side: BorderSide(color: colors.arrivalSecondaryBorder),
                     ),
+                    onPressed: onPressed,
+                    child: Text(action.label),
                   ),
-                  const SizedBox(height: KhushuSpacing.medium),
-                  Text(
-                    snapshot.prayer.label,
-                    style: type.displayArrival.copyWith(
-                      color: colors.arrivalText,
-                    ),
+                ArrivalAction.prayed => FilledButton(
+                  style: primaryButtonStyle,
+                  onPressed: onPressed,
+                  child: Text(action.label),
+                ),
+                ArrivalAction.remindInFiveMinutes => TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.arrivalTextMuted,
+                    textStyle: type.meta,
                   ),
-                  const SizedBox(height: KhushuSpacing.small),
-                  Text(
-                    '${formatLongDate(occurrence.localDate.year, occurrence.localDate.month, occurrence.localDate.day)} · '
-                    'Calculated ${formatClock(startWall)} · '
-                    'Window ${formatClock(startWall)}–${formatClock(endWall)}',
-                    style: type.meta.copyWith(color: colors.arrivalTextMuted),
-                  ),
-                  const SizedBox(height: KhushuSpacing.xSmall),
-                  Text(
-                    'Planned ${formatClock(actionWall)} (${describePrayerRule(occurrence.rule)})',
-                    style: type.meta.copyWith(color: colors.arrivalTextMuted),
-                  ),
-                  const SizedBox(height: KhushuSpacing.sectionGap),
-                  Divider(color: colors.arrivalDivider),
-                  const SizedBox(height: KhushuSpacing.sectionGap),
-                  Text(
-                    guidance,
-                    style: type.bodyLarge.copyWith(color: colors.arrivalText),
-                  ),
-                  if (prompt.prayedEvent?.timing case final timing?) ...[
-                    const SizedBox(height: KhushuSpacing.small),
-                    Text(
-                      timing.label,
-                      style: type.body.copyWith(color: colors.arrivalTextMuted),
-                    ),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: KhushuSpacing.relatedGap),
-                    Container(
-                      padding: const EdgeInsets.all(KhushuSpacing.medium),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: colors.arrivalSecondaryBorder,
+                  onPressed: onPressed,
+                  child: Text(action.label),
+                ),
+              };
+            }
+
+            return Stack(
+              children: [
+                // Rings risen behind the headline, partly off the edge.
+                const Positioned(
+                  right: -110,
+                  top: 150,
+                  child: KhushuOrbit(size: 300, tone: KhushuBrandTone.arrival),
+                ),
+                CustomScrollView(
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          KhushuSpacing.pageInset,
+                          0,
+                          KhushuSpacing.pageInset,
+                          KhushuSpacing.xLarge,
                         ),
-                        borderRadius: KhushuRadii.button,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            size: 18,
-                            color: colors.arrivalText,
-                          ),
-                          const SizedBox(width: KhushuSpacing.small),
-                          Expanded(
-                            child: Text(
-                              _error!,
-                              style: type.body.copyWith(
-                                color: colors.arrivalText,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Spacer(),
+                            KhushuEyebrow(
+                              eyebrow,
+                              tone: KhushuEyebrowTone.arrival,
+                            ),
+                            const SizedBox(height: KhushuSpacing.relatedGap),
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                headline,
+                                style: type.displayArrivalLarge.copyWith(
+                                  color: colors.arrivalText,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: KhushuSpacing.relatedGap),
+                            Text(
+                              body,
+                              style: type.bodyLarge.copyWith(
+                                color: colors.arrivalTextMuted,
+                              ),
+                            ),
+                            if (prompt.prayedEvent?.timing
+                                case final timing?) ...[
+                              const SizedBox(height: KhushuSpacing.small),
+                              Text(
+                                timing.label,
+                                style: type.body.copyWith(
+                                  color: colors.arrivalTextMuted,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: KhushuSpacing.relatedGap),
+                            Text(
+                              provenance,
+                              key: const Key('arrival-provenance'),
+                              style: type.meta.copyWith(
+                                color: colors.arrivalTextMuted,
+                              ),
+                            ),
+                            if (_error != null) ...[
+                              const SizedBox(height: KhushuSpacing.relatedGap),
+                              _ErrorNote(_error!),
+                            ],
+                            const Spacer(),
+                            const SizedBox(height: KhushuSpacing.sectionGap),
+                            if (prompt.status == PrayerStatus.prayed)
+                              FilledButton(
+                                style: primaryButtonStyle,
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: const Text('Done'),
+                              )
+                            else
+                              for (final (i, action)
+                                  in prompt.availableActions.indexed) ...[
+                                if (i > 0)
+                                  const SizedBox(height: KhushuSpacing.small),
+                                actionButton(action),
+                              ],
+                            if (reminderUsed)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: KhushuSpacing.medium,
+                                ),
+                                child: Center(
+                                  child: KhushuEyebrow(
+                                    'Reminder already used',
+                                    tone: KhushuEyebrowTone.arrival,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
-                  const SizedBox(height: KhushuSpacing.xxLarge),
-                  if (prompt.status == PrayerStatus.prayed)
-                    FilledButton(
-                      style: primaryButtonStyle,
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Done'),
-                    )
-                  else
-                    for (final action in prompt.availableActions) ...[
-                      switch (action) {
-                        ArrivalAction.beginPreparation => FilledButton(
-                          style: primaryButtonStyle,
-                          onPressed: _submitting
-                              ? null
-                              : () => _perform(action),
-                          child: Text(action.label),
-                        ),
-                        ArrivalAction.prayed =>
-                          hasPreparationAction
-                              ? OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: colors.arrivalText,
-                                    side: BorderSide(
-                                      color: colors.arrivalSecondaryBorder,
-                                    ),
-                                  ),
-                                  onPressed: _submitting
-                                      ? null
-                                      : () => _perform(action),
-                                  child: Text(action.label),
-                                )
-                              : FilledButton(
-                                  style: primaryButtonStyle,
-                                  onPressed: _submitting
-                                      ? null
-                                      : () => _perform(action),
-                                  child: Text(action.label),
-                                ),
-                        ArrivalAction.remindInFiveMinutes => TextButton(
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.arrivalTextMuted,
-                          ),
-                          onPressed: _submitting
-                              ? null
-                              : () => _perform(action),
-                          child: Text(action.label),
-                        ),
-                      },
-                      const SizedBox(height: KhushuSpacing.small),
-                    ],
-                ],
-              ),
+                ),
+              ],
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _ErrorNote extends StatelessWidget {
+  const _ErrorNote(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.khushuColors;
+    return Container(
+      padding: const EdgeInsets.all(KhushuSpacing.medium),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.arrivalSecondaryBorder),
+        borderRadius: KhushuRadii.button,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, size: 18, color: colors.arrivalText),
+          const SizedBox(width: KhushuSpacing.small),
+          Expanded(
+            child: Text(
+              message,
+              style: context.khushuType.body.copyWith(
+                color: colors.arrivalText,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
