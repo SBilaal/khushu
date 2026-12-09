@@ -4,22 +4,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/khushu_colors.dart';
 import '../../../app/theme/khushu_layout.dart';
 import '../../../app/theme/khushu_typography.dart';
+import '../../../app/widgets/widgets.dart';
 import '../../schedule/domain/daily_schedule.dart';
 import '../../schedule/presentation/schedule_providers.dart';
-import '../../schedule/presentation/time_format.dart';
 import '../domain/prayer_action_plan.dart';
+import 'completion_delay_screen.dart';
 import 'plan_providers.dart';
+import 'prayer_time_screen.dart';
 import 'rule_format.dart';
 
-/// Choose prayers, a time rule for each, and how long the plan lasts.
-class PlanScreen extends ConsumerStatefulWidget {
-  const PlanScreen({super.key, required this.today, this.current});
+const planHeadline = 'Plan when to act.';
 
-  /// Today's calculated times, shown next to each prayer.
+/// Choose prayers, an action time for each, how long the plan lasts and
+/// how arrival is presented (`1h`).
+class PlanScreen extends ConsumerStatefulWidget {
+  const PlanScreen({
+    super.key,
+    required this.today,
+    this.current,
+    this.onboarding = false,
+  });
+
+  /// Today's calculated times, used for action times and examples.
   final DailySchedule today;
 
   /// The armed plan being edited, if any.
   final PrayerActionPlan? current;
+
+  /// Step 3 of first setup.
+  final bool onboarding;
 
   @override
   ConsumerState<PlanScreen> createState() => _PlanScreenState();
@@ -37,10 +50,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       PrayerActionPlan.defaultCompletionDelayMinutes;
   var _saving = false;
   String? _error;
-
-  DateTime _calculatedWall(Prayer prayer) => ref
-      .read(zoneConverterProvider)
-      .wallClock(widget.today.timeZone, widget.today[prayer.time]);
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() {
@@ -75,123 +84,182 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   Future<void> _turnOff() =>
       _run(() => ref.read(planCoordinatorProvider).disarm());
 
-  Future<void> _pickTime(Prayer prayer) async {
-    final initial = switch (_rules[prayer]!) {
-      FixedTimeRule(:final hour, :final minute) => TimeOfDay(
-        hour: hour,
-        minute: minute,
-      ),
-      OffsetRule() => TimeOfDay.fromDateTime(_calculatedWall(prayer)),
-    };
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: initial,
-      helpText: '${prayer.label} reminder time',
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
+  Future<void> _editPrayer(Prayer prayer) async {
+    final rule = await Navigator.of(context).push<PrayerCustomRule>(
+      MaterialPageRoute(
+        builder: (_) => PrayerTimeScreen(
+          prayer: prayer,
+          today: widget.today,
+          initial: _rules[prayer]!,
+        ),
       ),
     );
-    if (picked != null) {
-      setState(
-        () => _rules[prayer] = FixedTimeRule(picked.hour, picked.minute),
-      );
+    if (rule != null && mounted) {
+      setState(() {
+        _rules[prayer] = rule;
+        _selected.add(prayer);
+      });
     }
+  }
+
+  /// The first selected prayer's action time today, as a worked example
+  /// for the completion delay.
+  DelayExample? _delayExample() {
+    if (_selected.isEmpty) return null;
+    final prayer = Prayer.values.firstWhere(_selected.contains);
+    final start = ref
+        .read(zoneConverterProvider)
+        .wallClock(widget.today.timeZone, widget.today[prayer.time]);
+    final preparation = switch (_rules[prayer]!) {
+      OffsetRule(:final minutes) => start.add(Duration(minutes: minutes)),
+      FixedTimeRule(:final hour, :final minute) => DateTime(
+        start.year,
+        start.month,
+        start.day,
+        hour,
+        minute,
+      ),
+    };
+    return (prayer: prayer.label, preparation: preparation);
+  }
+
+  Future<void> _editDelay() async {
+    final minutes = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) =>
+            CompletionDelayScreen(initial: _delay, example: _delayExample()),
+      ),
+    );
+    if (minutes != null && mounted) setState(() => _delay = minutes);
   }
 
   @override
   Widget build(BuildContext context) {
     final type = context.khushuType;
+    final colors = context.khushuColors;
     return Scaffold(
-      appBar: AppBar(title: const Text('Prayer plan')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+      body: KhushuSetupFrame(
+        step: widget.onboarding ? 3 : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Choose the prayers you want a reminder for, and when. Your '
-              'calculated prayer times stay as they are.',
-              style: type.body,
-            ),
-            const SizedBox(height: KhushuSpacing.sectionGap),
-            for (final prayer in Prayer.values) ...[
-              _PrayerRuleTile(
-                prayer: prayer,
-                calculated: formatClock(_calculatedWall(prayer)),
-                selected: _selected.contains(prayer),
-                rule: _rules[prayer]!,
-                onSelected: (on) => setState(
-                  () => on ? _selected.add(prayer) : _selected.remove(prayer),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KhushuSpacing.pageInset,
                 ),
-                onRuleChanged: (rule) => setState(() => _rules[prayer] = rule),
-                onPickTime: () => _pickTime(prayer),
-                defaultFixed: FixedTimeRule(
-                  _calculatedWall(prayer).hour,
-                  _calculatedWall(prayer).minute,
-                ),
-              ),
-              const Divider(),
-            ],
-            const SizedBox(height: KhushuSpacing.sectionGap),
-            DropdownButtonFormField<ArmingPeriod>(
-              key: const ValueKey('arming'),
-              initialValue: _arming,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Remind me for'),
-              items: [
-                for (final period in ArmingPeriod.values)
-                  DropdownMenuItem(value: period, child: Text(period.label)),
-              ],
-              onChanged: (value) => setState(() => _arming = value!),
-            ),
-            const SizedBox(height: KhushuSpacing.relatedGap),
-            DropdownButtonFormField<int>(
-              key: const ValueKey('completion-delay'),
-              initialValue: _delay,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'After I start preparing, ask if I prayed in',
-              ),
-              items: [
-                for (final minutes in PrayerActionPlan.completionDelayChoices)
-                  DropdownMenuItem(
-                    value: minutes,
-                    child: Text('$minutes minutes'),
+                children: [
+                  SizedBox(height: khushuSetupTopSpace(context)),
+                  Text(planHeadline, style: type.displayWelcome),
+                  const SizedBox(height: KhushuSpacing.xLarge),
+                  const KhushuEyebrow('Prayers'),
+                  const SizedBox(height: KhushuSpacing.small),
+                  const Divider(height: 1),
+                  for (final prayer in Prayer.values)
+                    _PrayerRow(
+                      prayer: prayer,
+                      rule: _selected.contains(prayer) ? _rules[prayer] : null,
+                      onOpen: () => _editPrayer(prayer),
+                      onToggle: () => setState(
+                        () => _selected.contains(prayer)
+                            ? _selected.remove(prayer)
+                            : _selected.add(prayer),
+                      ),
+                    ),
+                  const SizedBox(height: KhushuSpacing.sectionGap),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: KhushuSpacing.medium,
+                    spacing: KhushuSpacing.large,
+                    children: [
+                      const KhushuEyebrow('Arm for'),
+                      KhushuSegmentedPicker<ArmingPeriod>(
+                        label: 'Arm for',
+                        value: _arming,
+                        segments: const [
+                          KhushuSegment(
+                            value: ArmingPeriod.nextPrayer,
+                            label: 'Next',
+                          ),
+                          KhushuSegment(
+                            value: ArmingPeriod.today,
+                            label: 'Today',
+                          ),
+                          KhushuSegment(
+                            value: ArmingPeriod.recurring,
+                            label: 'Recurring',
+                          ),
+                        ],
+                        onChanged: (period) => setState(() => _arming = period),
+                      ),
+                    ],
                   ),
-              ],
-              onChanged: (value) => setState(() => _delay = value!),
-            ),
-            const SizedBox(height: KhushuSpacing.sectionGap),
-            Text('Reminder style', style: type.titleSection),
-            const SizedBox(height: KhushuSpacing.xSmall),
-            Text(
-              '${InterventionTier.gentle.label}: '
-              '${InterventionTier.gentle.description}',
-              style: type.body,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: KhushuSpacing.relatedGap),
-              Text(
-                _error!,
-                style: type.body.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                  const SizedBox(height: KhushuSpacing.sectionGap),
+                  const KhushuEyebrow('After preparation'),
+                  const SizedBox(height: KhushuSpacing.small),
+                  const Divider(height: 1),
+                  KhushuSettingsRow(
+                    key: const Key('completion-delay-row'),
+                    label: 'Ask if you have prayed',
+                    value: '$_delay min later',
+                    onTap: _editDelay,
+                  ),
+                  const SizedBox(height: KhushuSpacing.sectionGap),
+                  const KhushuEyebrow('Arrival'),
+                  const SizedBox(height: KhushuSpacing.small),
+                  const Divider(height: 1),
+                  _ArrivalOption(
+                    title: InterventionTier.gentle.label,
+                    support: 'A standard notification.',
+                    selected: true,
+                  ),
+                  const _ArrivalOption(
+                    title: 'Focused',
+                    support: 'Full screen where allowed. Not available yet.',
+                  ),
+                  const _ArrivalOption(
+                    title: 'Strict',
+                    support: 'Android only. Not available yet.',
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: KhushuSpacing.relatedGap),
+                    Text(
+                      _error!,
+                      style: type.body.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: KhushuSpacing.large),
+                ],
               ),
-            ],
-            const SizedBox(height: KhushuSpacing.sectionGap),
-            FilledButton(
-              onPressed: _saving || _selected.isEmpty ? null : _save,
-              child: Text(
-                widget.current == null ? 'Turn on reminders' : 'Save plan',
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KhushuSpacing.pageInset,
+                KhushuSpacing.medium,
+                KhushuSpacing.pageInset,
+                KhushuSpacing.medium,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton(
+                    onPressed: _saving || _selected.isEmpty ? null : _save,
+                    child: const Text('Save plan'),
+                  ),
+                  if (widget.current != null)
+                    TextButton(
+                      onPressed: _saving ? null : _turnOff,
+                      child: Text(
+                        'Turn off reminders',
+                        style: type.meta.copyWith(color: colors.textPrimary),
+                      ),
+                    ),
+                ],
               ),
             ),
-            if (widget.current != null) ...[
-              const SizedBox(height: KhushuSpacing.small),
-              TextButton(
-                onPressed: _saving ? null : _turnOff,
-                child: const Text('Turn off reminders'),
-              ),
-            ],
           ],
         ),
       ),
@@ -199,95 +267,149 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   }
 }
 
-class _PrayerRuleTile extends StatelessWidget {
-  const _PrayerRuleTile({
+/// A prayer in the plan: tapping the row opens its action time; the
+/// trailing button turns it on or off. [rule] is null when it is off.
+class _PrayerRow extends StatelessWidget {
+  const _PrayerRow({
     required this.prayer,
-    required this.calculated,
-    required this.selected,
     required this.rule,
-    required this.onSelected,
-    required this.onRuleChanged,
-    required this.onPickTime,
-    required this.defaultFixed,
+    required this.onOpen,
+    required this.onToggle,
   });
 
   final Prayer prayer;
-  final String calculated;
-  final bool selected;
-  final PrayerCustomRule rule;
-  final ValueChanged<bool> onSelected;
-  final ValueChanged<PrayerCustomRule> onRuleChanged;
-  final VoidCallback onPickTime;
-  final FixedTimeRule defaultFixed;
-
-  static const _step = 5;
+  final PrayerCustomRule? rule;
+  final VoidCallback onOpen;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final type = context.khushuType;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SwitchListTile(
-          key: Key('select-${prayer.name}'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(prayer.label, style: type.titleSection),
-          subtitle: Text('Calculated today at $calculated', style: type.meta),
-          value: selected,
-          onChanged: onSelected,
-        ),
-        if (selected) ...[
-          SegmentedButton<bool>(
-            key: Key('rule-kind-${prayer.name}'),
-            segments: const [
-              ButtonSegment(value: false, label: Text('From start')),
-              ButtonSegment(value: true, label: Text('Fixed time')),
-            ],
-            selected: {rule is FixedTimeRule},
-            onSelectionChanged: (choice) => onRuleChanged(
-              choice.single ? defaultFixed : const OffsetRule(0),
-            ),
-          ),
-          const SizedBox(height: KhushuSpacing.small),
-          switch (rule) {
-            OffsetRule(:final minutes) => Row(
-              children: [
-                IconButton(
-                  tooltip: 'Earlier ${prayer.label} reminder',
-                  icon: const Icon(Icons.remove),
-                  onPressed: minutes - _step >= OffsetRule.minMinutes
-                      ? () => onRuleChanged(OffsetRule(minutes - _step))
-                      : null,
-                ),
-                Expanded(
-                  child: Text(
-                    describeOffsetRule(minutes),
-                    key: Key('rule-${prayer.name}'),
-                    textAlign: TextAlign.center,
-                    style: type.body.copyWith(
-                      color: context.khushuColors.textPrimary,
-                    ),
+    final colors = context.khushuColors;
+    final on = rule != null;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.divider)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: '${prayer.label}, ${on ? shortPrayerRule(rule!) : 'Off'}',
+              hint: 'Choose action time',
+              excludeSemantics: true,
+              child: InkWell(
+                key: Key('plan-${prayer.name}'),
+                onTap: onOpen,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          prayer.label,
+                          style: type.bodyLarge.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        on ? shortPrayerRule(rule!) : 'Off',
+                        key: Key('plan-rule-${prayer.name}'),
+                        style: type.meta.copyWith(color: colors.textSupport),
+                      ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Later ${prayer.label} reminder',
-                  icon: const Icon(Icons.add),
-                  onPressed: minutes + _step <= OffsetRule.maxMinutes
-                      ? () => onRuleChanged(OffsetRule(minutes + _step))
-                      : null,
-                ),
-              ],
+              ),
             ),
-            FixedTimeRule() => OutlinedButton.icon(
-              key: Key('rule-${prayer.name}'),
-              icon: const Icon(Icons.schedule),
-              label: Text('At ${describeFixedRule(rule)}'),
-              onPressed: onPickTime,
-            ),
-          },
-          const SizedBox(height: KhushuSpacing.small),
+          ),
+          IconButton(
+            key: Key('toggle-${prayer.name}'),
+            tooltip: on
+                ? 'Turn off ${prayer.label} reminder'
+                : 'Turn on ${prayer.label} reminder',
+            isSelected: on,
+            icon: Icon(Icons.add, color: colors.textSupport, size: 20),
+            selectedIcon: Icon(Icons.check, color: colors.textEmphasis),
+            onPressed: onToggle,
+          ),
         ],
-      ],
+      ),
+    );
+  }
+}
+
+/// One arrival presentation. Only Gentle exists until Focused (06) and
+/// Strict (07) are built, so the others are shown but cannot be chosen.
+class _ArrivalOption extends StatelessWidget {
+  const _ArrivalOption({
+    required this.title,
+    required this.support,
+    this.selected = false,
+  });
+
+  final String title;
+  final String support;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.khushuType;
+    final colors = context.khushuColors;
+    final enabled = selected;
+    final ink = enabled ? colors.textPrimary : colors.textSupport;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      enabled: enabled,
+      label: '$title. $support',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(vertical: KhushuSpacing.medium),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.divider)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? colors.textEmphasis : colors.divider,
+                  width: selected ? 6 : 1.5,
+                ),
+              ),
+            ),
+            const SizedBox(width: KhushuSpacing.large),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: type.bodyLarge.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                  Text(
+                    support,
+                    style: type.label.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: colors.textSupport,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

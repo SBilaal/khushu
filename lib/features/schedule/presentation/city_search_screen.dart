@@ -231,10 +231,13 @@ class _CityRow extends StatelessWidget {
                 ),
                 const SizedBox(width: KhushuSpacing.medium),
                 Flexible(
-                  child: Text(
-                    city.timeZone,
-                    textAlign: TextAlign.end,
-                    style: type.meta.copyWith(color: colors.textSupport),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text(
+                      city.timeZone,
+                      textAlign: TextAlign.end,
+                      style: type.meta.copyWith(color: colors.textSupport),
+                    ),
                   ),
                 ),
                 SizedBox(

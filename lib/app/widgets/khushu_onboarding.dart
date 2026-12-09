@@ -7,8 +7,9 @@ import 'khushu_brand.dart';
 
 /// The top of a setup page: the wordmark (first step) or a back arrow, the
 /// step count such as `1 / 3`, and the five-prayer orbit cropped at the
-/// top-right corner. Put the page content in [child]; the orbit sits behind.
-class KhushuSetupFrame extends StatelessWidget {
+/// top-right corner. Put the page content in [child]; the orbit sits behind
+/// and scrolls away with the page's main list.
+class KhushuSetupFrame extends StatefulWidget {
   const KhushuSetupFrame({
     super.key,
     required this.child,
@@ -27,15 +28,37 @@ class KhushuSetupFrame extends StatelessWidget {
   final bool showWordmark;
 
   @override
+  State<KhushuSetupFrame> createState() => _KhushuSetupFrameState();
+}
+
+class _KhushuSetupFrameState extends State<KhushuSetupFrame> {
+  final _scrolled = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+      _scrolled.value = n.metrics.pixels.clamp(0, double.infinity);
+    }
+    return false;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final type = context.khushuType;
     final colors = context.khushuColors;
+    final step = widget.step;
     return Stack(
       children: [
-        const Positioned(
-          top: -40,
-          right: -130,
-          child: KhushuPrayerOrbit(size: 380),
+        ValueListenableBuilder<double>(
+          valueListenable: _scrolled,
+          builder: (context, offset, orbit) =>
+              Positioned(top: -40 - offset, right: -130, child: orbit!),
+          child: const KhushuPrayerOrbit(size: 380),
         ),
         SafeArea(
           child: Column(
@@ -54,7 +77,7 @@ class KhushuSetupFrame extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      if (showWordmark)
+                      if (widget.showWordmark)
                         const Flexible(
                           child: Padding(
                             padding: EdgeInsetsDirectional.only(
@@ -75,10 +98,10 @@ class KhushuSetupFrame extends StatelessWidget {
                       const Spacer(),
                       if (step != null)
                         Semantics(
-                          label: 'Step $step of $stepCount',
+                          label: 'Step $step of ${widget.stepCount}',
                           excludeSemantics: true,
                           child: Text(
-                            '$step / $stepCount',
+                            '$step / ${widget.stepCount}',
                             style: type.meta.copyWith(
                               color: colors.textSupport,
                             ),
@@ -88,7 +111,12 @@ class KhushuSetupFrame extends StatelessWidget {
                   ),
                 ),
               ),
-              Expanded(child: child),
+              Expanded(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: widget.child,
+                ),
+              ),
             ],
           ),
         ),
