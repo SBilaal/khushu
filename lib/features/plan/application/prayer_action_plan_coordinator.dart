@@ -114,10 +114,11 @@ final class PrayerActionPlanCoordinator {
   });
 
   /// Brings scheduled reminders in line with the saved plan and profile.
-  /// Safe to call at any time and idempotent: call it after any plan or
-  /// profile change, when the app starts or resumes, when the local day
-  /// changes and after a notification action. Delivery ids are deterministic
-  /// and scheduling an id replaces it, so it never duplicates work.
+  /// Idempotent: call it after any plan or profile change, when the app
+  /// starts or resumes, and when the local day changes. Delivery ids are
+  /// deterministic and scheduling an id replaces it, so it never duplicates
+  /// work. Only the app calls it, never the notification isolate, because
+  /// two rebuilds in different isolates could each add a new occurrence.
   Future<PlanStatus> rebuild() => _serially(_rebuild);
 
   Future<PlanStatus> _rebuild() async {
@@ -141,15 +142,18 @@ final class PrayerActionPlanCoordinator {
       for (final e in events)
         if (e.type == CheckInEventType.preparing) e.occurrenceId,
     };
-    // A prayer on a day gets one arrival. Once it has been answered, used
-    // its follow-up or already arrived, a rule or location change does not
-    // add a second one.
+    // A prayer on a day gets one arrival. Once it has been answered or used
+    // its follow-up, a change does not add a second; nor once it arrived
+    // unanswered in this time zone. After a move to another zone, a prayer
+    // that has not begun there yet is still reminded.
     final handledDayPrayers = <(Prayer, LocalDate)>{
       for (final e in events) (e.prayer, e.localDate),
       for (final id in followUpIds)
         if (snapshotsById[id] case final s?) (s.prayer, s.localDate),
       for (final s in snapshots)
-        if (!s.actionAt.isAfter(now)) (s.prayer, s.localDate),
+        if (!s.actionAt.isAfter(now) &&
+            s.occurrence.timeZone == profile?.timeZone)
+          (s.prayer, s.localDate),
     };
 
     final List<PlannedOccurrence> planned = plan == null || profile == null

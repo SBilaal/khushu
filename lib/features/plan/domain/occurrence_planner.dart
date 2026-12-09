@@ -17,10 +17,10 @@ final class OccurrencePlanner {
   final ZoneConverter _zones;
 
   /// How many local days ahead a recurring plan schedules, starting today.
-  /// Rebuilding on app start, resume, day change and notification actions
-  /// keeps the window moving; a week covers a phone that restarts and is not
-  /// opened for days. Five prayers a day stays well under iOS's limit of 64
-  /// pending notifications.
+  /// Rebuilding on app start, resume and day change keeps the window
+  /// moving; a week covers a phone that restarts and is not opened for days.
+  /// Five prayers a day stays well under iOS's limit of 64 pending
+  /// notifications.
   final int recurringDays;
 
   /// Occurrences of [plan] whose action time is after [now], soonest first.

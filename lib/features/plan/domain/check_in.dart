@@ -29,6 +29,9 @@ enum PrayerTiming {
 
   final String label;
 
+  /// [label] mid-sentence, as in `Isha · recorded after calculated window`.
+  String get phrase => label[0].toLowerCase() + label.substring(1);
+
   /// Classifies [recordedAt] against the half-open window
   /// `[windowStart, windowEnd)`. All instants must be UTC.
   static PrayerTiming classify({

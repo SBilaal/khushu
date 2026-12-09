@@ -44,6 +44,12 @@ String formatDayLine(int year, int month, int day) {
   return '${_weekdays[weekday - 1]} · $day ${_months[month - 1]}';
 }
 
+/// For example `Saturday 14 November`, a day without its year.
+String formatDayDate(int year, int month, int day) {
+  final weekday = DateTime.utc(year, month, day).weekday;
+  return '${_weekdays[weekday - 1]} $day ${_months[month - 1]}';
+}
+
 /// For example `2 hours 17 minutes`, `1 hour` or `less than a minute`.
 String formatSpan(Duration span) {
   final hours = span.inHours;

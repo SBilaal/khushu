@@ -621,11 +621,17 @@ void main() {
           ),
         ),
       );
-      expect(reminders.pending, isNotEmpty);
-      // Sunday's Isha already arrived in London, so Toronto's Sunday Isha
-      // is not a second one; it stays as it was.
+      // London's Sunday Isha arrived unanswered and stays as it was; Isha
+      // has not begun in Toronto yet, so it is reminded there.
       expect(store.snapshotsById[londonSunday.id], londonSunday);
-      expect(snapshotKeys().toList(), unorderedEquals(snapshotKeys().toSet()));
+      final torontoSunday = store.snapshotsById.values.singleWhere(
+        (s) =>
+            s.localDate == sunday && s.occurrence.timeZone == toronto.timeZone,
+      );
+      expect(
+        reminders.pending.values.map((r) => r.occurrenceId),
+        contains(torontoSunday.id),
+      );
     });
 
     test(
@@ -714,6 +720,37 @@ void main() {
         expect(store.eventsById.keys, ['background-event']);
       },
     );
+
+    test('"Begin preparation" after another process recorded "I prayed" '
+        'leaves no preparation and no prompt', () async {
+      await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.today,
+        completionDelayMinutes: 15,
+      );
+      now = calculated(sunday, DailyTime.dhuhr);
+      final background = PrayerActionPlanCoordinator(
+        profiles: profiles,
+        plans: store,
+        occurrences: store,
+        reminders: reminders,
+        planner: OccurrencePlanner(calculator: calculator, zones: zones),
+        zones: zones,
+        clock: () => now,
+        newId: () => 'background-event',
+      );
+      store.beforeApply = () async {
+        await background.recordPrayed('occurrence-1');
+      };
+
+      final result = await coordinator.beginPreparation('occurrence-1');
+
+      expect(result.outcome, ArrivalActionOutcome.alreadyTerminal);
+      expect(store.eventsById.values.map((e) => e.type), [
+        CheckInEventType.prayed,
+      ]);
+      expect(reminders.pending, isEmpty);
+    });
 
     test('open check-ins are past occurrences of the last seven days without '
         '"I prayed", newest first; a late check-in closes one', () async {

@@ -45,9 +45,6 @@ Future<void> khushuBackgroundNotificationResponse(
       action: action,
       idempotencyKey: payload.idempotencyKeyFor(action),
     );
-    // Keeps a recurring plan's reminders moving forward even if the app is
-    // not opened for days.
-    await coordinator.rebuild();
   } finally {
     scheduler.dispose();
     await database.close();

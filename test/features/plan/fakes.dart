@@ -64,7 +64,9 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
         (existing) =>
             existing.idempotencyKey == e.idempotencyKey ||
             (existing.occurrenceId == e.occurrenceId &&
-                existing.type == e.type),
+                (existing.type == e.type ||
+                    // Like the database: no preparation after "I prayed".
+                    existing.type == CheckInEventType.prayed)),
       );
       if (!duplicate) {
         eventsById[e.id] = e;

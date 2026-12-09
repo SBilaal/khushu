@@ -11,7 +11,6 @@ import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
 import 'package:khushu/features/plan/presentation/arrival_screen.dart';
-import 'package:khushu/features/plan/presentation/late_check_in_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
@@ -171,13 +170,6 @@ class _ScheduleState extends ConsumerState<_Schedule> {
     ),
   );
 
-  void _openLateCheckIn([OccurrenceSnapshot? snapshot]) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => LateCheckInScreen(initialOccurrenceId: snapshot?.id),
-        ),
-      );
-
   void _openArrival(OccurrenceSnapshot snapshot) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => ArrivalScreen(occurrenceId: snapshot.id),
@@ -287,11 +279,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
           ),
         if (earlierOpen.isNotEmpty) ...[
           const SizedBox(height: KhushuSpacing.sectionGap),
-          KhushuSectionHeading(
-            title: 'Awaiting check-in',
-            actionLabel: 'I prayed, later',
-            onAction: _openLateCheckIn,
-          ),
+          const KhushuSectionHeading(title: 'Awaiting check-in'),
           const Divider(),
           for (final entry in earlierOpen)
             KhushuPrayerRow(
@@ -302,7 +290,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
                 entry.snapshot.localDate.day,
               ),
               status: _markFor(entry.status),
-              onTap: () => _openLateCheckIn(entry.snapshot),
+              onTap: () => _openArrival(entry.snapshot),
             ),
         ],
         const SizedBox(height: KhushuSpacing.sectionGap),
@@ -391,12 +379,7 @@ class _RemindersOffCard extends StatelessWidget {
     final colors = context.khushuColors;
     return Container(
       key: const Key('notifications-off'),
-      padding: const EdgeInsets.fromLTRB(
-        KhushuSpacing.pageInset,
-        22,
-        KhushuSpacing.pageInset,
-        KhushuSpacing.pageInset,
-      ),
+      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
       decoration: BoxDecoration(
         color: colors.focusSurface,
         borderRadius: KhushuRadii.focus,
@@ -419,7 +402,7 @@ class _RemindersOffCard extends StatelessWidget {
             'notifications are allowed.',
             style: type.body.copyWith(color: colors.textOnFocusMuted),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: KhushuSpacing.large),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: colors.arrivalAction,

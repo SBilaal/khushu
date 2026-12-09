@@ -130,8 +130,9 @@ void main() {
     expect(find.text('Fajr'), findsOneWidget);
   });
 
-  testWidgets('an open check-in from an earlier day on Today opens the late '
-      'check-in with it chosen', (tester) async {
+  testWidgets('an open check-in from an earlier day on Today opens Arrival', (
+    tester,
+  ) async {
     await pumpWithOpen(tester);
 
     await tapVisible(
@@ -139,12 +140,8 @@ void main() {
       find.bySemanticsLabel(RegExp('^Isha, Sat 14 Nov')),
     );
 
-    expect(find.textContaining('Which prayer'), findsOneWidget);
-    expect(
-      find.text('Isha · recorded after calculated window'),
-      findsOneWidget,
-    );
-    expect(recordButton(tester).onPressed, isNotNull);
+    expect(find.text('I prayed'), findsOneWidget);
+    expect(find.textContaining('Which prayer'), findsNothing);
   });
 
   testWidgets('with nothing open, the late check-in says so', (tester) async {

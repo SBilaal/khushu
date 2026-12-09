@@ -11,21 +11,17 @@ import '../domain/check_in.dart';
 import 'plan_providers.dart';
 
 /// Late "I prayed" (mockup `6g`): the check-ins still open, so the user can
-/// say which prayer a late check-in is for. Nothing is chosen for them unless
-/// they came from a particular prayer, and the timing it will record is shown
-/// before it is saved.
+/// say which prayer a late check-in is for. Nothing is chosen for them, and
+/// the timing it will record is shown before it is saved.
 class LateCheckInScreen extends ConsumerStatefulWidget {
-  const LateCheckInScreen({super.key, this.initialOccurrenceId});
-
-  /// Chosen when the screen opens, if it is still open.
-  final String? initialOccurrenceId;
+  const LateCheckInScreen({super.key});
 
   @override
   ConsumerState<LateCheckInScreen> createState() => _LateCheckInScreenState();
 }
 
 class _LateCheckInScreenState extends ConsumerState<LateCheckInScreen> {
-  late String? _selected = widget.initialOccurrenceId;
+  String? _selected;
   var _saving = false;
   String? _error;
 
@@ -124,7 +120,7 @@ class _LateCheckInScreenState extends ConsumerState<LateCheckInScreen> {
                                   'seven days is recorded.'
                             : 'These are still open. Choose one. Nothing is '
                                   'guessed.',
-                        style: type.body.copyWith(color: colors.textSecondary),
+                        style: type.body.copyWith(color: colors.textSupport),
                       ),
                       const SizedBox(height: KhushuSpacing.sectionGap),
                       if (open.isNotEmpty) const Divider(),
@@ -148,7 +144,7 @@ class _LateCheckInScreenState extends ConsumerState<LateCheckInScreen> {
                         const SizedBox(height: KhushuSpacing.sectionGap),
                         _WillRecord(
                           '${selected.snapshot.prayer.label} · '
-                          '${_lowerFirst(selected.timingIfPrayedAt(now).label)}',
+                          '${selected.timingIfPrayedAt(now).phrase}',
                         ),
                       ],
                       if (_error != null) ...[
@@ -187,9 +183,6 @@ class _LateCheckInScreenState extends ConsumerState<LateCheckInScreen> {
   }
 }
 
-String _lowerFirst(String text) =>
-    text.isEmpty ? text : text[0].toLowerCase() + text.substring(1);
-
 /// One open occurrence: a choice ring, the prayer and its day, and its
 /// calculated start.
 class _OpenRow extends StatelessWidget {
@@ -210,9 +203,7 @@ class _OpenRow extends StatelessWidget {
     final type = context.khushuType;
     final colors = context.khushuColors;
     final date = entry.snapshot.localDate;
-    final day = formatLongDate(date.year, date.month, date.day);
-    // "Sunday 15 November 2026" without the year, as in the mockup.
-    final dayLine = day.substring(0, day.lastIndexOf(' '));
+    final dayLine = formatDayDate(date.year, date.month, date.day);
     final prayer = entry.snapshot.prayer.label;
     return Semantics(
       button: true,
@@ -242,29 +233,23 @@ class _OpenRow extends StatelessWidget {
                       : Border.all(color: colors.textSecondary, width: 1.5),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: KhushuSpacing.medium),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      prayer,
-                      style: type.label.copyWith(fontWeight: FontWeight.w600),
-                    ),
+                    Text(prayer, style: type.label),
                     Text(
                       entry.status == PrayerStatus.preparing
                           ? '$dayLine · preparation started'
                           : dayLine,
-                      style: type.meta.copyWith(color: colors.textSecondary),
+                      style: type.meta.copyWith(color: colors.textSupport),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: KhushuSpacing.small),
-              Text(
-                time,
-                style: type.meta.copyWith(color: colors.textSecondary),
-              ),
+              Text(time, style: type.meta.copyWith(color: colors.textSupport)),
             ],
           ),
         ),
@@ -297,10 +282,10 @@ class _WillRecord extends StatelessWidget {
         children: [
           Text(
             'Will be recorded as',
-            style: type.meta.copyWith(color: colors.textSecondary),
+            style: type.meta.copyWith(color: colors.textSupport),
           ),
           const SizedBox(height: KhushuSpacing.xSmall),
-          Text(result, style: type.label.copyWith(fontWeight: FontWeight.w600)),
+          Text(result, style: type.label),
         ],
       ),
     );
