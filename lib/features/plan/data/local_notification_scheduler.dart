@@ -204,8 +204,14 @@ final class LocalNotificationScheduler implements ReminderScheduler {
 
   @override
   Future<void> openFullScreenSettings() async {
-    await _init();
-    await _android?.requestFullScreenIntentPermission();
+    if (_android == null) return;
+    try {
+      // Native, so Xiaomi phones open their own lock-screen permissions.
+      await _lockScreen.invokeMethod<void>('openFullScreenSettings');
+    } on MissingPluginException {
+      await _init();
+      await _android?.requestFullScreenIntentPermission();
+    }
   }
 
   @override
