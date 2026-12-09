@@ -3,10 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/khushu_colors.dart';
 import '../theme/khushu_layout.dart';
 import '../theme/khushu_typography.dart';
-import 'khushu_brand.dart';
 
-/// The top of a setup page: the wordmark (first step) or a back arrow, the
-/// step count such as `1 / 3`, and the five-prayer orbit cropped at the
+/// The top of a setup page: a back arrow, the step count such as `1 / 3`, and the five-prayer orbit cropped at the
 /// top-right corner. Put the page content in [child]; the orbit sits behind
 /// and scrolls away with the page's main list.
 class KhushuSetupFrame extends StatefulWidget {
@@ -15,7 +13,6 @@ class KhushuSetupFrame extends StatefulWidget {
     required this.child,
     this.step,
     this.stepCount = 3,
-    this.showWordmark = false,
   });
 
   final Widget child;
@@ -23,9 +20,6 @@ class KhushuSetupFrame extends StatefulWidget {
   /// The one-based step, or null outside first setup (no count is shown).
   final int? step;
   final int stepCount;
-
-  /// The first step shows the wordmark; later ones show a back arrow.
-  final bool showWordmark;
 
   @override
   State<KhushuSetupFrame> createState() => _KhushuSetupFrameState();
@@ -77,24 +71,7 @@ class _KhushuSetupFrameState extends State<KhushuSetupFrame> {
                   ),
                   child: Row(
                     children: [
-                      if (widget.showWordmark)
-                        const Flexible(
-                          child: Padding(
-                            padding: EdgeInsetsDirectional.only(
-                              start: KhushuSpacing.medium,
-                              end: KhushuSpacing.medium,
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerStart,
-                              child: KhushuWordmark(
-                                variant: KhushuWordmarkVariant.dot,
-                              ),
-                            ),
-                          ),
-                        )
-                      else
-                        const BackButton(),
+                      const BackButton(),
                       const Spacer(),
                       if (step != null)
                         Semantics(
