@@ -11,6 +11,7 @@ import '../../schedule/presentation/time_format.dart';
 import '../domain/check_in.dart';
 import '../domain/prayer_action_plan.dart';
 import 'arrival_screen.dart';
+import 'late_check_in_screen.dart';
 import 'plan_providers.dart';
 import 'rule_format.dart';
 
@@ -120,6 +121,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     'By planned time: ${summary.startedByPlannedTime} at or '
                     'before · ${summary.adherenceAfterPlanned} after',
                     style: type.meta.copyWith(color: colors.textSupport),
+                  ),
+                ],
+                // Recovery, not a failure: open check-ins can still be
+                // recorded (mockup `6g`).
+                if (ref.watch(openCheckInsProvider).value case final open?
+                    when open.isNotEmpty) ...[
+                  const SizedBox(height: KhushuSpacing.small),
+                  KhushuSectionHeading(
+                    title: open.length == 1
+                        ? '1 check-in still open'
+                        : '${open.length} check-ins still open',
+                    actionLabel: 'I prayed, later',
+                    onAction: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LateCheckInScreen(),
+                      ),
+                    ),
                   ),
                 ],
                 const SizedBox(height: KhushuSpacing.sectionGap),

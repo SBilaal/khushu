@@ -19,6 +19,7 @@ final class PlanStatus {
     required this.plan,
     required this.upcoming,
     required this.notificationsAllowed,
+    this.exactTimingAllowed = true,
   });
 
   /// Null when no plan is armed.
@@ -27,6 +28,9 @@ final class PlanStatus {
   /// Soonest first.
   final List<UpcomingReminder> upcoming;
   final bool notificationsAllowed;
+
+  /// False when reminders can arrive up to about an hour late.
+  final bool exactTimingAllowed;
 
   /// An armed "next prayer" or "today" plan with nothing left to remind.
   bool get finished => plan != null && upcoming.isEmpty;
@@ -57,6 +61,9 @@ final class PrayerActionPlanCoordinator {
 
   static const followUpDelay = Duration(minutes: 5);
 
+  /// How many local days, today included, a late check-in can reach back.
+  static const openCheckInDays = 7;
+
   final PrayerTimesProfileRepository _profiles;
   final ActionPlanRepository _plans;
   final OccurrenceStore _occurrences;
@@ -68,6 +75,17 @@ final class PrayerActionPlanCoordinator {
 
   DateTime get _now => _clock().toUtc();
 
+  /// Every change runs after the previous one finishes, so a duplicate tap,
+  /// a notification action and a rebuild arriving together see each other's
+  /// writes instead of racing.
+  Future<void> _tail = Future.value();
+
+  Future<T> _serially<T>(Future<T> Function() body) {
+    final result = _tail.then((_) => body());
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   /// Arms a plan with [rules], replacing any current one, and schedules its
   /// reminders. Asks for notification permission if needed.
   Future<PlanStatus> arm({
@@ -75,7 +93,7 @@ final class PrayerActionPlanCoordinator {
     required ArmingPeriod arming,
     required int completionDelayMinutes,
     InterventionTier tier = InterventionTier.gentle,
-  }) async {
+  }) => _serially(() async {
     final previous = await _plans.loadPlan();
     await _plans.savePlan(
       PrayerActionPlan(
@@ -90,19 +108,24 @@ final class PrayerActionPlanCoordinator {
     if (!await _reminders.notificationsAllowed()) {
       await _reminders.requestPermission();
     }
-    return rebuild();
-  }
+    return _rebuild();
+  });
 
   /// Turns the plan off and cancels its reminders.
-  Future<PlanStatus> disarm() async {
+  Future<PlanStatus> disarm() => _serially(() async {
     await _plans.clearPlan();
-    return rebuild();
-  }
+    return _rebuild();
+  });
 
   /// Brings scheduled reminders in line with the saved plan and profile.
-  /// Safe to call at any time; call it after any plan or profile change and
-  /// when the app starts.
-  Future<PlanStatus> rebuild() async {
+  /// Idempotent: call it after any plan or profile change, when the app
+  /// starts or resumes, and when the local day changes. Delivery ids are
+  /// deterministic and scheduling an id replaces it, so it never duplicates
+  /// work. Only the app calls it, never the notification isolate, because
+  /// two rebuilds in different isolates could each add a new occurrence.
+  Future<PlanStatus> rebuild() => _serially(_rebuild);
+
+  Future<PlanStatus> _rebuild() async {
     final now = _now;
     final plan = await _plans.loadPlan();
     final profile = await _profiles.load();
@@ -123,10 +146,18 @@ final class PrayerActionPlanCoordinator {
       for (final e in events)
         if (e.type == CheckInEventType.preparing) e.occurrenceId,
     };
+    // A prayer on a day gets one arrival. Once it has been answered or used
+    // its follow-up, a change does not add a second; nor once it arrived
+    // unanswered in this time zone. After a move to another zone, a prayer
+    // that has not begun there yet is still reminded.
     final handledDayPrayers = <(Prayer, LocalDate)>{
       for (final e in events) (e.prayer, e.localDate),
       for (final id in followUpIds)
         if (snapshotsById[id] case final s?) (s.prayer, s.localDate),
+      for (final s in snapshots)
+        if (!s.actionAt.isAfter(now) &&
+            s.occurrence.timeZone == profile?.timeZone)
+          (s.prayer, s.localDate),
     };
 
     final List<PlannedOccurrence> planned = plan == null || profile == null
@@ -241,6 +272,7 @@ final class PrayerActionPlanCoordinator {
       plan: plan,
       upcoming: wanted,
       notificationsAllowed: await _reminders.notificationsAllowed(),
+      exactTimingAllowed: await _reminders.exactTimingAllowed(),
     );
   }
 
@@ -267,7 +299,7 @@ final class PrayerActionPlanCoordinator {
   Future<ArrivalActionResult> beginPreparation(
     String occurrenceId, {
     String? idempotencyKey,
-  }) async {
+  }) => _serially(() async {
     final now = _now;
     final snapshots = await _occurrences.snapshots();
     final snapshot = snapshots.where((s) => s.id == occurrenceId).firstOrNull;
@@ -376,20 +408,37 @@ final class PrayerActionPlanCoordinator {
       removeDeliveryIds: cancelledIds,
     );
 
+    // Another process (the notification isolate) may have written first.
+    final saved = await _savedEvents(occurrenceId);
+    if (saved.prayed case final prayed?) {
+      await _reminders.cancel(completionDelivery.id);
+      await _occurrences.apply(removeDeliveryIds: [completionDelivery.id]);
+      return ArrivalActionResult(
+        outcome: ArrivalActionOutcome.alreadyTerminal,
+        event: prayed,
+      );
+    }
+    if (saved.preparing case final other? when other.id != event.id) {
+      return ArrivalActionResult(
+        outcome: ArrivalActionOutcome.alreadyRecorded,
+        event: other,
+      );
+    }
+
     return ArrivalActionResult(
       outcome: ArrivalActionOutcome.recorded,
       event: event,
       scheduledDelivery: completionDelivery,
       cancelledDeliveryIds: cancelledIds,
     );
-  }
+  });
 
   /// Records a terminal voluntary `prayed` check-in using the occurrence's
   /// saved snapshot window and cancels all remaining deliveries for it.
   Future<ArrivalActionResult> recordPrayed(
     String occurrenceId, {
     String? idempotencyKey,
-  }) async {
+  }) => _serially(() async {
     final now = _now;
     final snapshots = await _occurrences.snapshots();
     final snapshot = snapshots.where((s) => s.id == occurrenceId).firstOrNull;
@@ -460,77 +509,108 @@ final class PrayerActionPlanCoordinator {
       removeDeliveryIds: cancelledIds,
     );
 
+    // Another process (the notification isolate) may have written first.
+    if ((await _savedEvents(occurrenceId)).prayed case final other?
+        when other.id != event.id) {
+      return ArrivalActionResult(
+        outcome: ArrivalActionOutcome.alreadyRecorded,
+        event: other,
+        cancelledDeliveryIds: cancelledIds,
+      );
+    }
+
     return ArrivalActionResult(
       outcome: ArrivalActionOutcome.recorded,
       event: event,
       cancelledDeliveryIds: cancelledIds,
     );
-  }
+  });
 
   /// Schedules the single five-minute follow-up for [occurrenceId] if one has
   /// not already been used and the occurrence is still unresolved.
-  Future<ArrivalActionResult> remindInFiveMinutes(String occurrenceId) async {
-    final now = _now;
-    final snapshots = await _occurrences.snapshots();
-    final snapshot = snapshots.where((s) => s.id == occurrenceId).firstOrNull;
-    if (snapshot == null) {
-      return const ArrivalActionResult(
-        outcome: ArrivalActionOutcome.occurrenceNotFound,
-      );
-    }
+  Future<ArrivalActionResult> remindInFiveMinutes(String occurrenceId) =>
+      _serially(() async {
+        final now = _now;
+        final snapshots = await _occurrences.snapshots();
+        final snapshot = snapshots
+            .where((s) => s.id == occurrenceId)
+            .firstOrNull;
+        if (snapshot == null) {
+          return const ArrivalActionResult(
+            outcome: ArrivalActionOutcome.occurrenceNotFound,
+          );
+        }
 
-    final events = await _occurrences.events();
-    final existingEvent = events
-        .where((e) => e.occurrenceId == occurrenceId)
-        .firstOrNull;
-    if (existingEvent != null) {
-      return ArrivalActionResult(
-        outcome: ArrivalActionOutcome.alreadyTerminal,
-        event: existingEvent,
-      );
-    }
+        final events = await _occurrences.events();
+        final existingEvent = events
+            .where((e) => e.occurrenceId == occurrenceId)
+            .firstOrNull;
+        if (existingEvent != null) {
+          return ArrivalActionResult(
+            outcome: ArrivalActionOutcome.alreadyTerminal,
+            event: existingEvent,
+          );
+        }
 
-    final followUpIds = await _occurrences.followUpOccurrenceIds();
-    if (followUpIds.contains(occurrenceId)) {
-      return const ArrivalActionResult(
-        outcome: ArrivalActionOutcome.followUpAlreadyUsed,
-      );
-    }
+        final followUpIds = await _occurrences.followUpOccurrenceIds();
+        if (followUpIds.contains(occurrenceId)) {
+          return const ArrivalActionResult(
+            outcome: ArrivalActionOutcome.followUpAlreadyUsed,
+          );
+        }
 
-    final plan = await _plans.loadPlan();
-    final followUpDelivery = ScheduledDelivery(
-      id: ScheduledDelivery.idFor(
-        occurrenceId: snapshot.id,
-        planRevision: plan?.revision ?? 0,
-        trigger: DeliveryTrigger.followUp,
-      ),
-      occurrenceId: snapshot.id,
-      trigger: DeliveryTrigger.followUp,
-      at: now.add(followUpDelay),
-    );
+        final plan = await _plans.loadPlan();
+        final followUpDelivery = ScheduledDelivery(
+          id: ScheduledDelivery.idFor(
+            occurrenceId: snapshot.id,
+            planRevision: plan?.revision ?? 0,
+            trigger: DeliveryTrigger.followUp,
+          ),
+          occurrenceId: snapshot.id,
+          trigger: DeliveryTrigger.followUp,
+          at: now.add(followUpDelay),
+        );
 
-    final deliveries = await _occurrences.deliveries();
-    final toCancel = deliveries
-        .where(
-          (d) => d.occurrenceId == occurrenceId && d.id != followUpDelivery.id,
-        )
-        .toList();
-    final cancelledIds = [for (final d in toCancel) d.id];
-    for (final id in cancelledIds) {
-      await _reminders.cancel(id);
-    }
-    await _reminders.schedule(_request(followUpDelivery, snapshot));
+        final deliveries = await _occurrences.deliveries();
+        final toCancel = deliveries
+            .where(
+              (d) =>
+                  d.occurrenceId == occurrenceId && d.id != followUpDelivery.id,
+            )
+            .toList();
+        final cancelledIds = [for (final d in toCancel) d.id];
+        for (final id in cancelledIds) {
+          await _reminders.cancel(id);
+        }
+        await _reminders.schedule(_request(followUpDelivery, snapshot));
 
-    await _occurrences.apply(
-      addDeliveries: [followUpDelivery],
-      removeDeliveryIds: cancelledIds,
-      markFollowUpOccurrenceIds: [occurrenceId],
-    );
+        await _occurrences.apply(
+          addDeliveries: [followUpDelivery],
+          removeDeliveryIds: cancelledIds,
+          markFollowUpOccurrenceIds: [occurrenceId],
+        );
 
-    return ArrivalActionResult(
-      outcome: ArrivalActionOutcome.followUpScheduled,
-      scheduledDelivery: followUpDelivery,
-      cancelledDeliveryIds: cancelledIds,
+        return ArrivalActionResult(
+          outcome: ArrivalActionOutcome.followUpScheduled,
+          scheduledDelivery: followUpDelivery,
+          cancelledDeliveryIds: cancelledIds,
+        );
+      });
+
+  /// The check-ins actually stored for [occurrenceId]. The store keeps at
+  /// most one of each type per occurrence, whoever wrote it first.
+  Future<({CheckInEvent? preparing, CheckInEvent? prayed})> _savedEvents(
+    String occurrenceId,
+  ) async {
+    final events = [
+      for (final e in await _occurrences.events())
+        if (e.occurrenceId == occurrenceId) e,
+    ];
+    CheckInEvent? ofType(CheckInEventType type) =>
+        events.where((e) => e.type == type).firstOrNull;
+    return (
+      preparing: ofType(CheckInEventType.preparing),
+      prayed: ofType(CheckInEventType.prayed),
     );
   }
 
@@ -555,6 +635,32 @@ final class PrayerActionPlanCoordinator {
       canScheduleFollowUpWork:
           plan != null && now.isBefore(snapshot.occurrence.windowEnd),
     );
+  }
+
+  /// Occurrences from the last [openCheckInDays] local days whose action
+  /// time has passed without an `I prayed` check-in, newest first. They stay
+  /// open for a late check-in; nothing is closed or guessed for the user.
+  Future<List<HabitOccurrenceEntry>> openCheckIns() async {
+    final now = _now;
+    final profile = await _profiles.load();
+    final snapshots = await _occurrences.snapshots();
+    final events = await _occurrences.events();
+    final followUpIds = await _occurrences.followUpOccurrenceIds();
+    final today = profile == null
+        ? LocalDate(now.year, now.month, now.day)
+        : _zones.localDate(profile.timeZone, now);
+    final earliest = today.addDays(-(openCheckInDays - 1));
+    return [
+        for (final snapshot in snapshots)
+          if (!snapshot.actionAt.isAfter(now) &&
+              snapshot.localDate.compareTo(earliest) >= 0)
+            HabitOccurrenceEntry.fromSnapshot(
+              snapshot: snapshot,
+              events: events,
+              followUpUsed: followUpIds.contains(snapshot.id),
+            ),
+      ].where((e) => e.canRespond).toList()
+      ..sort((a, b) => b.snapshot.actionAt.compareTo(a.snapshot.actionAt));
   }
 
   /// Projects factual habit history from immutable snapshots and check-ins.

@@ -10,9 +10,9 @@ import 'notification_action_handler.dart';
 
 /// Gentle reminders as ordinary scheduled notifications with arrival actions.
 ///
-/// Android uses inexact, idle-allowed alarms, which need no special
-/// permission but may arrive a few minutes late on a dozing phone. Exact
-/// delivery belongs to the reliability work.
+/// On Android they are exact, idle-allowed alarms when the user allows
+/// "Alarms & reminders"; otherwise inexact ones, which Android may deliver up
+/// to about an hour late. Today says which (see [exactTimingAllowed]).
 final class LocalNotificationScheduler implements ReminderScheduler {
   LocalNotificationScheduler([FlutterLocalNotificationsPlugin? plugin])
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -136,7 +136,9 @@ final class LocalNotificationScheduler implements ReminderScheduler {
           categoryIdentifier: _darwinCategoryId(request.trigger),
         ),
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: await exactTimingAllowed()
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
 
@@ -173,6 +175,29 @@ final class LocalNotificationScheduler implements ReminderScheduler {
           false;
     }
     return false;
+  }
+
+  @override
+  Future<void> openNotificationSettings() async {
+    await _init();
+    await (_android?.openAppNotificationSettings() ??
+        _ios?.openAppNotificationSettings());
+  }
+
+  @override
+  Future<bool> exactTimingAllowed() async {
+    await _init();
+    // iOS delivers at the scheduled time without any permission.
+    if (_android case final android?) {
+      return await android.canScheduleExactNotifications() ?? false;
+    }
+    return true;
+  }
+
+  @override
+  Future<void> openExactTimingSettings() async {
+    await _init();
+    await _android?.requestExactAlarmsPermission();
   }
 
   void dispose() => _responses.close();

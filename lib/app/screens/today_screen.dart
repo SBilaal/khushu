@@ -131,7 +131,30 @@ class _ScheduleState extends ConsumerState<_Schedule> {
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) => _onTick());
+  }
+
+  /// Moves Today to the new day at midnight (which also rebuilds reminders);
+  /// otherwise refreshes the "Begins in" countdown.
+  void _onTick() {
+    final schedule = widget.today.schedule;
+    final now = ref.read(clockProvider)();
+    if (ref.read(zoneConverterProvider).localDate(schedule.timeZone, now) !=
+        schedule.date) {
+      ref.invalidate(todayScheduleProvider);
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// Asks for notification permission; where the phone no longer asks, opens
+  /// its notification settings instead (mockup `6c`).
+  Future<void> _turnOnNotifications() async {
+    final reminders = ref.read(reminderSchedulerProvider);
+    if (!await reminders.requestPermission()) {
+      await reminders.openNotificationSettings();
+    }
+    if (mounted) ref.invalidate(planStatusProvider);
   }
 
   @override
@@ -210,11 +233,14 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         false;
 
     // Check-ins still open from earlier days; today's appear in the rhythm.
-    final earlierOpen =
-        history?.entries
-            .where((e) => e.canRespond && e.snapshot.localDate != date)
-            .toList() ??
-        const <HabitOccurrenceEntry>[];
+    final earlierOpen = [
+      for (final e
+          in ref.watch(openCheckInsProvider).value ??
+              const <HabitOccurrenceEntry>[])
+        if (e.snapshot.localDate != date) e,
+    ];
+    final remindersOff =
+        status != null && status.plan != null && !status.notificationsAllowed;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -226,14 +252,19 @@ class _ScheduleState extends ConsumerState<_Schedule> {
       children: [
         _Greeting(date: date),
         const SizedBox(height: KhushuSpacing.sectionGap),
-        KhushuNextPrayerCard(
-          key: const Key('next-prayer'),
-          prayer: nextPrayer.label,
-          time: clock(nextAt),
-          detail: detail,
-          actionLabel: status?.plan == null ? 'Set up reminders' : 'View plan',
-          onAction: planStatus.isLoading ? null : () => _openPlan(status),
-        ),
+        if (remindersOff)
+          _RemindersOffCard(onTurnOn: _turnOnNotifications)
+        else
+          KhushuNextPrayerCard(
+            key: const Key('next-prayer'),
+            prayer: nextPrayer.label,
+            time: clock(nextAt),
+            detail: detail,
+            actionLabel: status?.plan == null
+                ? 'Set up reminders'
+                : 'View plan',
+            onAction: planStatus.isLoading ? null : () => _openPlan(status),
+          ),
         ..._planNotes(context, planStatus),
         const SizedBox(height: KhushuSpacing.sectionGap),
         const KhushuSectionHeading(title: 'Today\'s rhythm'),
@@ -324,13 +355,31 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         ),
       ],
       data: (status) => [
-        // A quiet line until 05 replaces the card with the 6c state.
-        if (status.plan != null && !status.notificationsAllowed)
-          note(
-            'Notifications are off for Khushu\', so reminders will not '
-            'appear. You can turn them on in your phone\'s settings.',
-            key: const Key('notifications-off'),
-            color: Theme.of(context).colorScheme.error,
+        if (status.plan != null &&
+            status.notificationsAllowed &&
+            !status.exactTimingAllowed)
+          Padding(
+            key: const Key('exact-timing-off'),
+            padding: const EdgeInsets.only(top: KhushuSpacing.medium),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Reminders can arrive up to an hour late on this phone.',
+                  style: type.body.copyWith(color: colors.textSupport),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.textEmphasis,
+                    padding: EdgeInsets.zero,
+                  ),
+                  onPressed: () => ref
+                      .read(reminderSchedulerProvider)
+                      .openExactTimingSettings(),
+                  child: const Text('Allow exact timing'),
+                ),
+              ],
+            ),
           ),
         if (status.finished)
           note(
@@ -338,6 +387,58 @@ class _ScheduleState extends ConsumerState<_Schedule> {
             'ready.',
           ),
       ],
+    );
+  }
+}
+
+/// Mockup `6c`: in place of the next prayer while a plan is on but this
+/// phone blocks Khushu's notifications. A missing permission, stated plainly
+/// with the way to fix it; the times below still show.
+class _RemindersOffCard extends StatelessWidget {
+  const _RemindersOffCard({required this.onTurnOn});
+
+  final VoidCallback onTurnOn;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.khushuType;
+    final colors = context.khushuColors;
+    return Container(
+      key: const Key('notifications-off'),
+      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+      decoration: BoxDecoration(
+        color: colors.focusSurface,
+        borderRadius: KhushuRadii.focus,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const KhushuEyebrow(
+            'Reminders inactive',
+            tone: KhushuEyebrowTone.focus,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Notifications are off for Khushu\'.',
+            style: type.titleSection.copyWith(color: colors.textOnFocus),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Times still show here, but no reminder will arrive until '
+            'notifications are allowed.',
+            style: type.body.copyWith(color: colors.textOnFocusMuted),
+          ),
+          const SizedBox(height: KhushuSpacing.large),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.arrivalAction,
+              foregroundColor: colors.arrivalActionText,
+            ),
+            onPressed: onTurnOn,
+            child: const Text('Turn on notifications'),
+          ),
+        ],
+      ),
     );
   }
 }

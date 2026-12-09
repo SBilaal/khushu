@@ -245,6 +245,41 @@ void main() {
     },
   );
 
+  test('a preparation is not added once "I prayed" is stored', () async {
+    final db = open();
+    addTearDown(db.close);
+    final store = DriftPlanStore(db);
+    final prayed = CheckInEvent(
+      id: 'evt-prayed',
+      occurrenceId: snapshot.id,
+      prayer: Prayer.isha,
+      localDate: const LocalDate(2026, 11, 15),
+      timeZone: 'Europe/London',
+      type: CheckInEventType.prayed,
+      recordedAt: DateTime.utc(2026, 11, 15, 18, 12),
+      idempotencyKey: 'notification:42:prayed',
+      timing: PrayerTiming.withinWindow,
+      planAdherence: PlanAdherence.afterPlannedTime,
+    );
+    final lateStart = CheckInEvent(
+      id: 'evt-prep',
+      occurrenceId: snapshot.id,
+      prayer: Prayer.isha,
+      localDate: const LocalDate(2026, 11, 15),
+      timeZone: 'Europe/London',
+      type: CheckInEventType.preparing,
+      recordedAt: DateTime.utc(2026, 11, 15, 18, 13),
+      idempotencyKey: '${snapshot.id}:preparing',
+      timing: null,
+      planAdherence: PlanAdherence.afterPlannedTime,
+    );
+
+    await store.apply(addSnapshots: [snapshot], addEvents: [prayed]);
+    await store.apply(addEvents: [lateStart]);
+
+    expect(await store.events(), [prayed]);
+  });
+
   test(
     'a version 2 database keeps its data and gains check-in tables',
     () async {

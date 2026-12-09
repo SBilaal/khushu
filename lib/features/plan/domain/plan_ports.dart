@@ -150,4 +150,16 @@ abstract interface class ReminderScheduler {
 
   /// Asks the user, where the platform allows asking; returns the result.
   Future<bool> requestPermission();
+
+  /// Opens this app's notification settings, for when asking again is no
+  /// longer allowed (Android after a second refusal, iOS after the first).
+  Future<void> openNotificationSettings();
+
+  /// Whether reminders are scheduled to the minute. Android needs "Alarms &
+  /// reminders" access for that; without it they can arrive up to about an
+  /// hour late. Read live, since the user can change it at any time.
+  Future<bool> exactTimingAllowed();
+
+  /// Opens the setting that grants exact timing.
+  Future<void> openExactTimingSettings();
 }

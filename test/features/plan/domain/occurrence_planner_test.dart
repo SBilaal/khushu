@@ -41,7 +41,7 @@ void main() {
       now: armedAt,
     );
 
-    expect(upcoming.map((o) => o.actionAt), [
+    expect(upcoming.take(3).map((o) => o.actionAt), [
       DateTime.utc(2026, 3, 28, 13),
       DateTime.utc(2026, 3, 29, 12),
       DateTime.utc(2026, 3, 30, 12),

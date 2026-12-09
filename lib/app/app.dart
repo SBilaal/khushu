@@ -14,6 +14,7 @@ import 'package:khushu/features/plan/presentation/history_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
 import 'package:khushu/features/schedule/presentation/city_search_screen.dart';
+import 'package:khushu/features/schedule/presentation/schedule_providers.dart';
 
 class KhushuApp extends ConsumerStatefulWidget {
   const KhushuApp({super.key, this.themeMode = ThemeMode.light});
@@ -55,7 +56,10 @@ class _KhushuAppState extends ConsumerState<KhushuApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The day, time zone or notification permission may have changed while
+    // Khushu' was away; reloading Today rebuilds the reminders too.
     if (state == AppLifecycleState.resumed) {
+      ref.invalidate(todayScheduleProvider);
       ref.invalidate(planStatusProvider);
       ref.invalidate(habitHistoryProvider);
     }

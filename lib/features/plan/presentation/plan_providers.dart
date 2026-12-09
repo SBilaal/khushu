@@ -51,6 +51,14 @@ final habitHistoryProvider = FutureProvider<HabitHistory>((ref) async {
   return ref.watch(planCoordinatorProvider).habitHistory();
 }, retry: (retryCount, error) => null);
 
+/// Check-ins still open for a late "I prayed" (mockup `6g`), newest first.
+final openCheckInsProvider = FutureProvider<List<HabitOccurrenceEntry>>((
+  ref,
+) async {
+  await ref.watch(planStatusProvider.future);
+  return ref.watch(planCoordinatorProvider).openCheckIns();
+}, retry: (retryCount, error) => null);
+
 /// Arrival prompt state for a single occurrence snapshot.
 final arrivalPromptProvider = FutureProvider.family<ArrivalPrompt?, String>((
   ref,
@@ -65,6 +73,7 @@ final arrivalPromptProvider = FutureProvider.family<ArrivalPrompt?, String>((
 void invalidatePlanAndHistory(WidgetRef ref, [String? occurrenceId]) {
   ref.invalidate(planStatusProvider);
   ref.invalidate(habitHistoryProvider);
+  ref.invalidate(openCheckInsProvider);
   if (occurrenceId != null) {
     ref.invalidate(arrivalPromptProvider(occurrenceId));
   }

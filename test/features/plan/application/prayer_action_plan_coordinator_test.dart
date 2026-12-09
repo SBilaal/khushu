@@ -76,7 +76,7 @@ void main() {
     );
 
     final expected = [
-      for (var day = 0; day < 3; day++) ...[
+      for (var day = 0; day < 7; day++) ...[
         calculated(
           sunday.addDays(day),
           DailyTime.dhuhr,
@@ -172,8 +172,8 @@ void main() {
         pendingTimes().first,
         calculated(sunday, DailyTime.asr).add(const Duration(minutes: 20)),
       );
-      expect(store.snapshotsById, hasLength(3));
-      expect(store.deliveriesById, hasLength(3));
+      expect(store.snapshotsById, hasLength(7));
+      expect(store.deliveriesById, hasLength(7));
     },
   );
 
@@ -197,7 +197,7 @@ void main() {
       expect(pendingTimes().first, isNot(standardAsr));
       expect(pendingTimes().first, calculated(sunday, DailyTime.asr));
       expect(status.upcoming.first.occurrence.profile, profiles.saved);
-      expect(reminders.pending, hasLength(3));
+      expect(reminders.pending, hasLength(7));
     },
   );
 
@@ -231,6 +231,23 @@ void main() {
       expect(reminders.permissionRequests, 1);
       expect(status.notificationsAllowed, isFalse);
       expect(status.plan, isNotNull);
+    },
+  );
+
+  test(
+    'the plan status says whether reminders can arrive to the minute',
+    () async {
+      reminders.exactAllowed = false;
+      var status = await coordinator.arm(
+        rules: {Prayer.isha: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+      );
+      expect(status.exactTimingAllowed, isFalse);
+
+      reminders.exactAllowed = true;
+      status = await coordinator.rebuild();
+      expect(status.exactTimingAllowed, isTrue);
     },
   );
 
@@ -553,5 +570,257 @@ void main() {
         expect(disarmed!.availableActions, [ArrivalAction.prayed]);
       },
     );
+  });
+
+  group('reliable scheduling and recovery', () {
+    Iterable<(Prayer, LocalDate)> snapshotKeys() =>
+        store.snapshotsById.values.map((s) => (s.prayer, s.localDate));
+
+    test('a restart after reminders were lost restores them and moves a '
+        'recurring plan forward, without duplicating occurrences', () async {
+      await coordinator.arm(
+        rules: {Prayer.maghrib: const OffsetRule(5)},
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+      );
+      // A reboot or a force stop can drop every pending notification.
+      reminders.pending.clear();
+      now = now.add(const Duration(days: 1));
+
+      final status = await coordinator.rebuild();
+
+      final monday = sunday.addDays(1);
+      final expected = [
+        for (var day = 0; day < 7; day++)
+          calculated(
+            monday.addDays(day),
+            DailyTime.maghrib,
+          ).add(const Duration(minutes: 5)),
+      ];
+      expect(pendingTimes(), expected);
+      expect(status.upcoming.map((u) => u.delivery.at), expected);
+      // Sunday's reminder is past; it stays as history, once.
+      expect(snapshotKeys().toList(), unorderedEquals(snapshotKeys().toSet()));
+      expect(snapshotKeys(), contains((Prayer.maghrib, sunday)));
+    });
+
+    test('moving the prayer location to another time zone moves future '
+        'reminders and keeps past occurrences as they were', () async {
+      await coordinator.arm(
+        rules: {Prayer.isha: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+      );
+      // Sunday's Isha reminder in London has come and gone, unanswered.
+      now = calculated(sunday, DailyTime.isha).add(const Duration(minutes: 30));
+      final londonSunday = store.snapshotsById.values.singleWhere(
+        (s) => s.localDate == sunday,
+      );
+
+      final toronto = testCities[1];
+      final s = CalculationSettings.defaultsFor(toronto.latitude);
+      profiles.saved = PrayerTimesProfile(
+        location: ScheduleLocation.fromCity(toronto),
+        timeZone: toronto.timeZone,
+        settings: s,
+        resolved: calculator.resolve(s),
+        engine: calculator.engine,
+      );
+      await coordinator.rebuild();
+
+      expect(
+        reminders.pending.values.map((r) => r.occurrenceId).toSet(),
+        everyElement(
+          predicate<String>(
+            (id) =>
+                store.snapshotsById[id]!.occurrence.timeZone ==
+                'America/Toronto',
+          ),
+        ),
+      );
+      // London's Sunday Isha arrived unanswered and stays as it was; Isha
+      // has not begun in Toronto yet, so it is reminded there.
+      expect(store.snapshotsById[londonSunday.id], londonSunday);
+      final torontoSunday = store.snapshotsById.values.singleWhere(
+        (s) =>
+            s.localDate == sunday && s.occurrence.timeZone == toronto.timeZone,
+      );
+      expect(
+        reminders.pending.values.map((r) => r.occurrenceId),
+        contains(torontoSunday.id),
+      );
+    });
+
+    test(
+      'two "I prayed" taps at the same moment record one check-in',
+      () async {
+        await coordinator.arm(
+          rules: {Prayer.dhuhr: const OffsetRule(0)},
+          arming: ArmingPeriod.today,
+          completionDelayMinutes: 15,
+        );
+        now = calculated(sunday, DailyTime.dhuhr);
+
+        final results = await Future.wait([
+          coordinator.handleArrivalAction(
+            occurrenceId: 'occurrence-1',
+            action: ArrivalAction.prayed,
+            idempotencyKey: 'notification:1:prayed',
+          ),
+          coordinator.handleArrivalAction(
+            occurrenceId: 'occurrence-1',
+            action: ArrivalAction.prayed,
+          ),
+        ]);
+
+        expect(results.map((r) => r.outcome), [
+          ArrivalActionOutcome.recorded,
+          ArrivalActionOutcome.alreadyRecorded,
+        ]);
+        expect(store.eventsById.values, hasLength(1));
+        expect(results.last.event, store.eventsById.values.single);
+      },
+    );
+
+    test(
+      '"Begin preparation" and "I prayed" racing leave no reminder behind',
+      () async {
+        await coordinator.arm(
+          rules: {Prayer.dhuhr: const OffsetRule(0)},
+          arming: ArmingPeriod.today,
+          completionDelayMinutes: 15,
+        );
+        now = calculated(sunday, DailyTime.dhuhr);
+
+        await Future.wait([
+          coordinator.beginPreparation('occurrence-1'),
+          coordinator.recordPrayed('occurrence-1'),
+          coordinator.rebuild(),
+        ]);
+
+        expect(reminders.pending, isEmpty);
+        expect(store.deliveriesById, isEmpty);
+      },
+    );
+
+    test(
+      'a check-in saved by another process first is reported, not repeated',
+      () async {
+        await coordinator.arm(
+          rules: {Prayer.dhuhr: const OffsetRule(0)},
+          arming: ArmingPeriod.today,
+          completionDelayMinutes: 15,
+        );
+        now = calculated(sunday, DailyTime.dhuhr);
+        // The notification's background isolate, with its own coordinator.
+        final background = PrayerActionPlanCoordinator(
+          profiles: profiles,
+          plans: store,
+          occurrences: store,
+          reminders: reminders,
+          planner: OccurrencePlanner(calculator: calculator, zones: zones),
+          zones: zones,
+          clock: () => now,
+          newId: () => 'background-event',
+        );
+        store.beforeApply = () async {
+          await background.recordPrayed(
+            'occurrence-1',
+            idempotencyKey: 'notification:1:prayed',
+          );
+        };
+
+        final result = await coordinator.recordPrayed('occurrence-1');
+
+        expect(result.outcome, ArrivalActionOutcome.alreadyRecorded);
+        expect(result.event!.id, 'background-event');
+        expect(store.eventsById.keys, ['background-event']);
+      },
+    );
+
+    test('"Begin preparation" after another process recorded "I prayed" '
+        'leaves no preparation and no prompt', () async {
+      await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.today,
+        completionDelayMinutes: 15,
+      );
+      now = calculated(sunday, DailyTime.dhuhr);
+      final background = PrayerActionPlanCoordinator(
+        profiles: profiles,
+        plans: store,
+        occurrences: store,
+        reminders: reminders,
+        planner: OccurrencePlanner(calculator: calculator, zones: zones),
+        zones: zones,
+        clock: () => now,
+        newId: () => 'background-event',
+      );
+      store.beforeApply = () async {
+        await background.recordPrayed('occurrence-1');
+      };
+
+      final result = await coordinator.beginPreparation('occurrence-1');
+
+      expect(result.outcome, ArrivalActionOutcome.alreadyTerminal);
+      expect(store.eventsById.values.map((e) => e.type), [
+        CheckInEventType.prayed,
+      ]);
+      expect(reminders.pending, isEmpty);
+    });
+
+    test('open check-ins are past occurrences of the last seven days without '
+        '"I prayed", newest first; a late check-in closes one', () async {
+      await coordinator.arm(
+        rules: {
+          Prayer.dhuhr: const OffsetRule(0),
+          Prayer.isha: const OffsetRule(0),
+        },
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+      );
+      String idOf(Prayer prayer, LocalDate date) => store.snapshotsById.values
+          .firstWhere((s) => s.prayer == prayer && s.localDate == date)
+          .id;
+      final monday = sunday.addDays(1);
+      final tuesday = sunday.addDays(2);
+
+      now = calculated(sunday, DailyTime.dhuhr);
+      await coordinator.recordPrayed(idOf(Prayer.dhuhr, sunday));
+      now = calculated(monday, DailyTime.dhuhr);
+      await coordinator.beginPreparation(idOf(Prayer.dhuhr, monday));
+
+      // Tuesday 13:00 London, inside Dhuhr's window.
+      now = DateTime.utc(2026, 11, 17, 13);
+      var open = await coordinator.openCheckIns();
+      expect(
+        [for (final e in open) (e.snapshot.prayer, e.snapshot.localDate)],
+        [
+          (Prayer.dhuhr, tuesday),
+          (Prayer.isha, monday),
+          (Prayer.dhuhr, monday), // preparing, still open
+          (Prayer.isha, sunday),
+        ],
+      );
+      expect(open[1].timingIfPrayedAt(now), PrayerTiming.afterWindow);
+      expect(open.first.timingIfPrayedAt(now), PrayerTiming.withinWindow);
+
+      final late = await coordinator.recordPrayed(idOf(Prayer.isha, sunday));
+      expect(late.event!.timing, PrayerTiming.afterWindow);
+      open = await coordinator.openCheckIns();
+      expect(open.map((e) => e.snapshot.localDate), isNot(contains(sunday)));
+
+      // A week on, older days are no longer offered.
+      now = DateTime.utc(2026, 11, 23, 13);
+      open = await coordinator.openCheckIns();
+      expect(
+        open.map((e) => e.snapshot.localDate),
+        everyElement(
+          predicate<LocalDate>(
+            (d) => d.compareTo(const LocalDate(2026, 11, 17)) >= 0,
+          ),
+        ),
+      );
+    });
   });
 }

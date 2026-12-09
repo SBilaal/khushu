@@ -93,6 +93,28 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
         _db.occurrenceSnapshots,
       )..where((s) => s.id.isIn(removeSnapshotIds))).go();
     }
+    // Inside the transaction, so it holds even when the notification isolate
+    // writes at the same moment: a preparation never follows "I prayed".
+    final prayedOccurrenceIds = addEvents.isEmpty
+        ? const <String>{}
+        : {
+            for (final row
+                in await (_db.select(_db.checkInEvents)..where(
+                      (e) =>
+                          e.occurrenceId.isIn({
+                            for (final e in addEvents) e.occurrenceId,
+                          }) &
+                          e.type.equals(CheckInEventType.prayed.name),
+                    ))
+                    .get())
+              row.occurrenceId,
+          };
+    final eventsToAdd = [
+      for (final e in addEvents)
+        if (e.type != CheckInEventType.preparing ||
+            !prayedOccurrenceIds.contains(e.occurrenceId))
+          e,
+    ];
     final nowIso = _clock().toUtc().toIso8601String();
     await _db.batch((batch) {
       batch.insertAllOnConflictUpdate(_db.occurrenceSnapshots, [
@@ -113,9 +135,9 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
             at: d.at.toIso8601String(),
           ),
       ]);
-      if (addEvents.isNotEmpty) {
+      if (eventsToAdd.isNotEmpty) {
         batch.insertAll(_db.checkInEvents, [
-          for (final e in addEvents)
+          for (final e in eventsToAdd)
             CheckInEventsCompanion.insert(
               id: e.id,
               occurrenceId: e.occurrenceId,

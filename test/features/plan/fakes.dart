@@ -12,6 +12,10 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
   final Map<String, CheckInEvent> eventsById = {};
   final Set<String> followUpIds = {};
 
+  /// Runs before each write, to stand in for another process (such as the
+  /// background notification isolate) writing between a read and a write.
+  Future<void> Function()? beforeApply;
+
   @override
   Future<PrayerActionPlan?> loadPlan() async => plan;
 
@@ -44,6 +48,9 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
     List<CheckInEvent> addEvents = const [],
     List<String> markFollowUpOccurrenceIds = const [],
   }) async {
+    final hook = beforeApply;
+    beforeApply = null;
+    await hook?.call();
     removeSnapshotIds.forEach(snapshotsById.remove);
     removeDeliveryIds.forEach(deliveriesById.remove);
     for (final s in addSnapshots) {
@@ -57,7 +64,9 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
         (existing) =>
             existing.idempotencyKey == e.idempotencyKey ||
             (existing.occurrenceId == e.occurrenceId &&
-                existing.type == e.type),
+                (existing.type == e.type ||
+                    // Like the database: no preparation after "I prayed".
+                    existing.type == CheckInEventType.prayed)),
       );
       if (!duplicate) {
         eventsById[e.id] = e;
@@ -79,6 +88,12 @@ final class FakeReminderScheduler implements ReminderScheduler {
   bool grantOnRequest;
   ReminderResponse? initialLaunchResponse;
   var permissionRequests = 0;
+  var settingsOpened = 0;
+
+  /// Whether reminders can be scheduled to the minute (Android's "Alarms &
+  /// reminders" access).
+  bool exactAllowed = true;
+  var exactSettingsOpened = 0;
   final Map<int, ReminderRequest> pending = {};
   final StreamController<ReminderResponse> _responses =
       StreamController<ReminderResponse>.broadcast();
@@ -104,6 +119,15 @@ final class FakeReminderScheduler implements ReminderScheduler {
 
   @override
   Future<bool> notificationsAllowed() async => allowed;
+
+  @override
+  Future<void> openNotificationSettings() async => settingsOpened++;
+
+  @override
+  Future<bool> exactTimingAllowed() async => exactAllowed;
+
+  @override
+  Future<void> openExactTimingSettings() async => exactSettingsOpened++;
 
   @override
   Future<bool> requestPermission() async {

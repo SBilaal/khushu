@@ -29,6 +29,9 @@ enum PrayerTiming {
 
   final String label;
 
+  /// [label] mid-sentence, as in `Isha · recorded after calculated window`.
+  String get phrase => label[0].toLowerCase() + label.substring(1);
+
   /// Classifies [recordedAt] against the half-open window
   /// `[windowStart, windowEnd)`. All instants must be UTC.
   static PrayerTiming classify({
@@ -277,6 +280,14 @@ final class HabitOccurrenceEntry {
   final bool followUpUsed;
 
   bool get canRespond => status != PrayerStatus.prayed;
+
+  /// The timing an `I prayed` check-in recorded at [at] would carry, so a
+  /// late check-in can say what it will record before it is saved.
+  PrayerTiming timingIfPrayedAt(DateTime at) => PrayerTiming.classify(
+    recordedAt: at,
+    windowStart: snapshot.occurrence.calculatedStart,
+    windowEnd: snapshot.occurrence.windowEnd,
+  );
 
   /// The first recorded adherence against the user's `PrayerCustomRule`
   /// (`preparing` when recorded, otherwise `prayed`).

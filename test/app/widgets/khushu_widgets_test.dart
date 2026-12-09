@@ -109,6 +109,18 @@ void main() {
     });
   }
 
+  testWidgets('a section heading keeps its link at the trailing edge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(specimen(onAction: () {}));
+
+    final heading = tester.getRect(find.byType(KhushuSectionHeading));
+    final link = tester.getRect(
+      find.widgetWithText(TextButton, 'Full schedule'),
+    );
+    expect(link.right, moreOrLessEquals(heading.right));
+  });
+
   testWidgets('status is announced in text and marks stay decorative', (
     tester,
   ) async {

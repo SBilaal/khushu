@@ -79,16 +79,21 @@ class KhushuSectionHeading extends StatelessWidget {
           ),
           if (actionLabel != null)
             Flexible(
-              child: TextButton(
-                onPressed: onAction,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.textEmphasis,
-                  textStyle: type.meta,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KhushuSpacing.small,
+              // Flexible hands the link up to half the row; keep it at the
+              // trailing edge rather than centred in that half.
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: onAction,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.textEmphasis,
+                    textStyle: type.meta,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KhushuSpacing.small,
+                    ),
                   ),
+                  child: Text(actionLabel!, textAlign: TextAlign.end),
                 ),
-                child: Text(actionLabel!, textAlign: TextAlign.end),
               ),
             ),
         ],
