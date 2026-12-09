@@ -150,4 +150,8 @@ abstract interface class ReminderScheduler {
 
   /// Asks the user, where the platform allows asking; returns the result.
   Future<bool> requestPermission();
+
+  /// Opens this app's notification settings, for when asking again is no
+  /// longer allowed (Android after a second refusal, iOS after the first).
+  Future<void> openNotificationSettings();
 }

@@ -11,6 +11,7 @@ import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
 import 'package:khushu/features/plan/presentation/arrival_screen.dart';
+import 'package:khushu/features/plan/presentation/late_check_in_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
@@ -131,7 +132,30 @@ class _ScheduleState extends ConsumerState<_Schedule> {
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) => _onTick());
+  }
+
+  /// Moves Today to the new day at midnight (which also rebuilds reminders);
+  /// otherwise refreshes the "Begins in" countdown.
+  void _onTick() {
+    final schedule = widget.today.schedule;
+    final now = ref.read(clockProvider)();
+    if (ref.read(zoneConverterProvider).localDate(schedule.timeZone, now) !=
+        schedule.date) {
+      ref.invalidate(todayScheduleProvider);
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// Asks for notification permission; where the phone no longer asks, opens
+  /// its notification settings instead (mockup `6c`).
+  Future<void> _turnOnNotifications() async {
+    final reminders = ref.read(reminderSchedulerProvider);
+    if (!await reminders.requestPermission()) {
+      await reminders.openNotificationSettings();
+    }
+    if (mounted) ref.invalidate(planStatusProvider);
   }
 
   @override
@@ -146,6 +170,13 @@ class _ScheduleState extends ConsumerState<_Schedule> {
           PlanScreen(today: widget.today.schedule, current: status?.plan),
     ),
   );
+
+  void _openLateCheckIn([OccurrenceSnapshot? snapshot]) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LateCheckInScreen(initialOccurrenceId: snapshot?.id),
+        ),
+      );
 
   void _openArrival(OccurrenceSnapshot snapshot) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -210,11 +241,14 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         false;
 
     // Check-ins still open from earlier days; today's appear in the rhythm.
-    final earlierOpen =
-        history?.entries
-            .where((e) => e.canRespond && e.snapshot.localDate != date)
-            .toList() ??
-        const <HabitOccurrenceEntry>[];
+    final earlierOpen = [
+      for (final e
+          in ref.watch(openCheckInsProvider).value ??
+              const <HabitOccurrenceEntry>[])
+        if (e.snapshot.localDate != date) e,
+    ];
+    final remindersOff =
+        status != null && status.plan != null && !status.notificationsAllowed;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -226,14 +260,19 @@ class _ScheduleState extends ConsumerState<_Schedule> {
       children: [
         _Greeting(date: date),
         const SizedBox(height: KhushuSpacing.sectionGap),
-        KhushuNextPrayerCard(
-          key: const Key('next-prayer'),
-          prayer: nextPrayer.label,
-          time: clock(nextAt),
-          detail: detail,
-          actionLabel: status?.plan == null ? 'Set up reminders' : 'View plan',
-          onAction: planStatus.isLoading ? null : () => _openPlan(status),
-        ),
+        if (remindersOff)
+          _RemindersOffCard(onTurnOn: _turnOnNotifications)
+        else
+          KhushuNextPrayerCard(
+            key: const Key('next-prayer'),
+            prayer: nextPrayer.label,
+            time: clock(nextAt),
+            detail: detail,
+            actionLabel: status?.plan == null
+                ? 'Set up reminders'
+                : 'View plan',
+            onAction: planStatus.isLoading ? null : () => _openPlan(status),
+          ),
         ..._planNotes(context, planStatus),
         const SizedBox(height: KhushuSpacing.sectionGap),
         const KhushuSectionHeading(title: 'Today\'s rhythm'),
@@ -248,7 +287,11 @@ class _ScheduleState extends ConsumerState<_Schedule> {
           ),
         if (earlierOpen.isNotEmpty) ...[
           const SizedBox(height: KhushuSpacing.sectionGap),
-          const KhushuSectionHeading(title: 'Awaiting check-in'),
+          KhushuSectionHeading(
+            title: 'Awaiting check-in',
+            actionLabel: 'I prayed, later',
+            onAction: _openLateCheckIn,
+          ),
           const Divider(),
           for (final entry in earlierOpen)
             KhushuPrayerRow(
@@ -259,7 +302,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
                 entry.snapshot.localDate.day,
               ),
               status: _markFor(entry.status),
-              onTap: () => _openArrival(entry.snapshot),
+              onTap: () => _openLateCheckIn(entry.snapshot),
             ),
         ],
         const SizedBox(height: KhushuSpacing.sectionGap),
@@ -324,20 +367,69 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         ),
       ],
       data: (status) => [
-        // A quiet line until 05 replaces the card with the 6c state.
-        if (status.plan != null && !status.notificationsAllowed)
-          note(
-            'Notifications are off for Khushu\', so reminders will not '
-            'appear. You can turn them on in your phone\'s settings.',
-            key: const Key('notifications-off'),
-            color: Theme.of(context).colorScheme.error,
-          ),
         if (status.finished)
           note(
             'This plan has no reminders left. Set it again when you are '
             'ready.',
           ),
       ],
+    );
+  }
+}
+
+/// Mockup `6c`: in place of the next prayer while a plan is on but this
+/// phone blocks Khushu's notifications. A missing permission, stated plainly
+/// with the way to fix it; the times below still show.
+class _RemindersOffCard extends StatelessWidget {
+  const _RemindersOffCard({required this.onTurnOn});
+
+  final VoidCallback onTurnOn;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.khushuType;
+    final colors = context.khushuColors;
+    return Container(
+      key: const Key('notifications-off'),
+      padding: const EdgeInsets.fromLTRB(
+        KhushuSpacing.pageInset,
+        22,
+        KhushuSpacing.pageInset,
+        KhushuSpacing.pageInset,
+      ),
+      decoration: BoxDecoration(
+        color: colors.focusSurface,
+        borderRadius: KhushuRadii.focus,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const KhushuEyebrow(
+            'Reminders inactive',
+            tone: KhushuEyebrowTone.focus,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Notifications are off for Khushu\'.',
+            style: type.titleSection.copyWith(color: colors.textOnFocus),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Times still show here, but no reminder will arrive until '
+            'notifications are allowed.',
+            style: type.body.copyWith(color: colors.textOnFocusMuted),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.arrivalAction,
+              foregroundColor: colors.arrivalActionText,
+            ),
+            onPressed: onTurnOn,
+            child: const Text('Turn on notifications'),
+          ),
+        ],
+      ),
     );
   }
 }

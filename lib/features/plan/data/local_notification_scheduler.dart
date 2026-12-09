@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -173,6 +174,20 @@ final class LocalNotificationScheduler implements ReminderScheduler {
           false;
     }
     return false;
+  }
+
+  /// Implemented in `MainActivity.kt` and `AppDelegate.swift`.
+  static const _systemSettings = MethodChannel('khushu/system_settings');
+
+  @override
+  Future<void> openNotificationSettings() async {
+    try {
+      await _systemSettings.invokeMethod<void>('openNotificationSettings');
+    } on MissingPluginException {
+      // Not available on this platform; the card's text still explains.
+    } on PlatformException {
+      // The settings screen could not be opened; nothing else to do.
+    }
   }
 
   void dispose() => _responses.close();

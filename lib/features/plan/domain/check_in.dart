@@ -278,6 +278,14 @@ final class HabitOccurrenceEntry {
 
   bool get canRespond => status != PrayerStatus.prayed;
 
+  /// The timing an `I prayed` check-in recorded at [at] would carry, so a
+  /// late check-in can say what it will record before it is saved.
+  PrayerTiming timingIfPrayedAt(DateTime at) => PrayerTiming.classify(
+    recordedAt: at,
+    windowStart: snapshot.occurrence.calculatedStart,
+    windowEnd: snapshot.occurrence.windowEnd,
+  );
+
   /// The first recorded adherence against the user's `PrayerCustomRule`
   /// (`preparing` when recorded, otherwise `prayed`).
   PlanAdherence? get routineStartAdherence =>

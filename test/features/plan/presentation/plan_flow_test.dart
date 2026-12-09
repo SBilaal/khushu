@@ -127,7 +127,7 @@ void main() {
       ),
     });
     expect(store.plan!.arming, ArmingPeriod.recurring);
-    expect(reminders.pending, hasLength(6));
+    expect(reminders.pending, hasLength(14)); // Two prayers, seven days.
 
     final dhuhrAction = todayTimes[DailyTime.dhuhr].add(
       const Duration(minutes: 10),
@@ -146,27 +146,47 @@ void main() {
     expect(find.byKey(const Key('notifications-off')), findsNothing);
   });
 
-  testWidgets('Today says when notifications are off', (tester) async {
+  testWidgets('with notifications off, Today shows the 6c card in place of '
+      'the next prayer and offers to turn them on', (tester) async {
     final store = InMemoryPlanStore()
       ..plan = PrayerActionPlan(
         rules: {Prayer.isha: const OffsetRule(0)},
         arming: ArmingPeriod.recurring,
         armedAt: testNow,
       );
+    final reminders = FakeReminderScheduler(
+      allowed: false,
+      grantOnRequest: false,
+    );
     await pumpKhushu(
       tester,
       repository: InMemoryProfileRepository(profile),
       planStore: store,
-      reminders: FakeReminderScheduler(allowed: false),
+      reminders: reminders,
     );
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('notifications-off')),
-      200,
-      scrollable: find.byType(Scrollable).last,
-    );
     expect(find.byKey(const Key('notifications-off')), findsOneWidget);
+    expect(find.text('REMINDERS INACTIVE'), findsOneWidget);
+    expect(find.text('Notifications are off for Khushu\'.'), findsOneWidget);
+    expect(find.byKey(const Key('next-prayer')), findsNothing);
+    // Times still show.
+    expect(find.byKey(const Key('rhythm-fajr')), findsOneWidget);
+
+    // Refused again: the phone's notification settings open instead.
+    await tester.tap(find.text('Turn on notifications'));
+    await tester.pumpAndSettle();
+    expect(reminders.permissionRequests, 1);
+    expect(reminders.settingsOpened, 1);
+    expect(find.byKey(const Key('notifications-off')), findsOneWidget);
+
+    // Allowed: the card gives way to the next prayer.
+    reminders.grantOnRequest = true;
+    await tester.tap(find.text('Turn on notifications'));
+    await tester.pumpAndSettle();
+    expect(reminders.settingsOpened, 1);
+    expect(find.byKey(const Key('notifications-off')), findsNothing);
+    expect(find.byKey(const Key('next-prayer')), findsOneWidget);
   });
 
   testWidgets('turning the plan off cancels reminders', (tester) async {
