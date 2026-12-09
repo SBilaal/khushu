@@ -2,6 +2,7 @@ import '../../schedule/domain/daily_schedule.dart';
 import '../../schedule/domain/ports.dart';
 import '../domain/arrival.dart';
 import '../domain/check_in.dart';
+import '../domain/notification_wording.dart';
 import '../domain/occurrence.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
@@ -20,6 +21,8 @@ final class PlanStatus {
     required this.upcoming,
     required this.notificationsAllowed,
     this.exactTimingAllowed = true,
+    this.fullScreenAllowed = false,
+    this.wording = NotificationWording.detailed,
   });
 
   /// Null when no plan is armed.
@@ -31,6 +34,11 @@ final class PlanStatus {
 
   /// False when reminders can arrive up to about an hour late.
   final bool exactTimingAllowed;
+
+  /// Whether a Focused reminder can take over the screen on this phone.
+  final bool fullScreenAllowed;
+
+  final NotificationWording wording;
 
   /// An armed "next prayer" or "today" plan with nothing left to remind.
   bool get finished => plan != null && upcoming.isEmpty;
@@ -46,6 +54,7 @@ final class PrayerActionPlanCoordinator {
     required ActionPlanRepository plans,
     required OccurrenceStore occurrences,
     required ReminderScheduler reminders,
+    required NotificationWordingRepository wording,
     required OccurrencePlanner planner,
     required ZoneConverter zones,
     required DateTime Function() clock,
@@ -54,6 +63,7 @@ final class PrayerActionPlanCoordinator {
        _plans = plans,
        _occurrences = occurrences,
        _reminders = reminders,
+       _wording = wording,
        _planner = planner,
        _zones = zones,
        _clock = clock,
@@ -68,6 +78,7 @@ final class PrayerActionPlanCoordinator {
   final ActionPlanRepository _plans;
   final OccurrenceStore _occurrences;
   final ReminderScheduler _reminders;
+  final NotificationWordingRepository _wording;
   final OccurrencePlanner _planner;
   final ZoneConverter _zones;
   final DateTime Function() _clock;
@@ -133,6 +144,7 @@ final class PrayerActionPlanCoordinator {
     final deliveries = await _occurrences.deliveries();
     final events = await _occurrences.events();
     final followUpIds = await _occurrences.followUpOccurrenceIds();
+    final wording = await _wording.load();
 
     final snapshotsById = <String, OccurrenceSnapshot>{
       for (final s in snapshots) s.id: s,
@@ -245,7 +257,9 @@ final class PrayerActionPlanCoordinator {
     // Scheduling an existing id replaces it, so re-issuing everything also
     // restores reminders the OS dropped.
     for (final item in wanted) {
-      await _reminders.schedule(_request(item.delivery, item.occurrence));
+      await _reminders.schedule(
+        _request(item.delivery, item.occurrence, plan, wording),
+      );
     }
 
     final keptIds = {for (final s in keepSnapshots) s.id};
@@ -273,6 +287,8 @@ final class PrayerActionPlanCoordinator {
       upcoming: wanted,
       notificationsAllowed: await _reminders.notificationsAllowed(),
       exactTimingAllowed: await _reminders.exactTimingAllowed(),
+      fullScreenAllowed: await _reminders.fullScreenAllowed(),
+      wording: wording,
     );
   }
 
@@ -384,7 +400,9 @@ final class PrayerActionPlanCoordinator {
     for (final id in cancelledIds) {
       await _reminders.cancel(id);
     }
-    await _reminders.schedule(_request(completionDelivery, snapshot));
+    await _reminders.schedule(
+      _request(completionDelivery, snapshot, plan, await _wording.load()),
+    );
 
     final event = CheckInEvent(
       id: _newId(),
@@ -582,7 +600,9 @@ final class PrayerActionPlanCoordinator {
         for (final id in cancelledIds) {
           await _reminders.cancel(id);
         }
-        await _reminders.schedule(_request(followUpDelivery, snapshot));
+        await _reminders.schedule(
+          _request(followUpDelivery, snapshot, plan, await _wording.load()),
+        );
 
         await _occurrences.apply(
           addDeliveries: [followUpDelivery],
@@ -682,31 +702,33 @@ final class PrayerActionPlanCoordinator {
     );
   }
 
+  /// The notification for [delivery]. Discreet wording reveals neither the
+  /// prayer nor its status (mockup `1d`), so it carries no action buttons; it
+  /// also never takes over the lock screen, which would show the prayer.
   ReminderRequest _request(
     ScheduledDelivery delivery,
     OccurrenceSnapshot snapshot,
+    PrayerActionPlan? plan,
+    NotificationWording wording,
   ) {
-    final start = _zones.wallClock(
-      snapshot.occurrence.timeZone,
-      snapshot.occurrence.calculatedStart,
-    );
-    final hh = start.hour.toString().padLeft(2, '0');
-    final mm = start.minute.toString().padLeft(2, '0');
-    final prayerLabel = snapshot.prayer.label;
-    final (title, body) = switch (delivery.trigger) {
-      DeliveryTrigger.arrival => (
-        '$prayerLabel reminder',
-        'Your planned time for $prayerLabel. Calculated start $hh:$mm.',
-      ),
-      DeliveryTrigger.followUp => (
-        '$prayerLabel follow-up',
-        'Five-minute reminder for $prayerLabel. Calculated start $hh:$mm.',
-      ),
-      DeliveryTrigger.completionPrompt => (
-        '$prayerLabel check-in',
-        'Have you prayed $prayerLabel? You can record a voluntary check-in.',
-      ),
-    };
+    final prayer = snapshot.prayer.label;
+    final discreet = wording == NotificationWording.discreet;
+    final (title, body) = discreet
+        ? ('A reminder is waiting.', 'Open to respond.')
+        : switch (delivery.trigger) {
+            DeliveryTrigger.arrival => (
+              '$prayer · your action time',
+              'Make room for prayer.',
+            ),
+            DeliveryTrigger.followUp => (
+              '$prayer · five minutes have passed',
+              'Still room to prepare.',
+            ),
+            DeliveryTrigger.completionPrompt => (
+              '$prayer · preparation started',
+              'Tap when you have prayed. No reply is fine.',
+            ),
+          };
     return ReminderRequest(
       id: delivery.id,
       occurrenceId: snapshot.id,
@@ -714,7 +736,10 @@ final class PrayerActionPlanCoordinator {
       at: delivery.at,
       title: title,
       body: body,
-      actions: delivery.trigger.actions,
+      actions: discreet ? const [] : delivery.trigger.actions,
+      presentation: plan?.tier == InterventionTier.focused && !discreet
+          ? ReminderPresentation.focused
+          : ReminderPresentation.standard,
     );
   }
 }

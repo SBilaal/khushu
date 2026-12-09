@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/features/plan/application/prayer_action_plan_coordinator.dart';
 import 'package:khushu/features/plan/domain/arrival.dart';
 import 'package:khushu/features/plan/domain/check_in.dart';
+import 'package:khushu/features/plan/domain/notification_wording.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
+import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/domain/occurrence_planner.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
 import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart';
@@ -35,6 +37,7 @@ void main() {
   late InMemoryProfileRepository profiles;
   late InMemoryPlanStore store;
   late FakeReminderScheduler reminders;
+  late InMemoryNotificationWordingRepository wording;
   late DateTime now;
   late PrayerActionPlanCoordinator coordinator;
   var ids = 0;
@@ -43,6 +46,7 @@ void main() {
     profiles = InMemoryProfileRepository(londonProfile());
     store = InMemoryPlanStore();
     reminders = FakeReminderScheduler();
+    wording = InMemoryNotificationWordingRepository();
     now = testNow; // 09:00 London time, Sunday 15 November 2026.
     ids = 0;
     coordinator = PrayerActionPlanCoordinator(
@@ -50,6 +54,7 @@ void main() {
       plans: store,
       occurrences: store,
       reminders: reminders,
+      wording: wording,
       planner: OccurrencePlanner(calculator: calculator, zones: zones),
       zones: zones,
       clock: () => now,
@@ -718,6 +723,7 @@ void main() {
           plans: store,
           occurrences: store,
           reminders: reminders,
+          wording: wording,
           planner: OccurrencePlanner(calculator: calculator, zones: zones),
           zones: zones,
           clock: () => now,
@@ -751,6 +757,7 @@ void main() {
         plans: store,
         occurrences: store,
         reminders: reminders,
+        wording: wording,
         planner: OccurrencePlanner(calculator: calculator, zones: zones),
         zones: zones,
         clock: () => now,
@@ -821,6 +828,83 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('Focused Arrival and lock-screen wording', () {
+    test('detailed wording names the prayer; discreet hides the prayer, '
+        'its status and the actions', () async {
+      await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.today,
+        completionDelayMinutes: 15,
+      );
+      var arrival = reminders.pending.values.single;
+      expect(arrival.title, 'Dhuhr · your action time');
+      expect(arrival.body, 'Make room for prayer.');
+      expect(arrival.actions, hasLength(3));
+
+      wording.saved = NotificationWording.discreet;
+      final status = await coordinator.rebuild();
+      expect(status.wording, NotificationWording.discreet);
+      arrival = reminders.pending.values.single;
+      expect(arrival.title, 'A reminder is waiting.');
+      expect(arrival.body, 'Open to respond.');
+      expect(arrival.actions, isEmpty);
+
+      now = calculated(sunday, DailyTime.dhuhr);
+      await coordinator.beginPreparation('occurrence-1');
+      final prompt = reminders.pending.values.single;
+      expect(prompt.trigger, DeliveryTrigger.completionPrompt);
+      expect(prompt.title, 'A reminder is waiting.');
+      expect('${prompt.title} ${prompt.body}', isNot(contains('Dhuhr')));
+    });
+
+    test('Focused asks for the focused presentation, and discreet wording '
+        'keeps it an ordinary notification', () async {
+      await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.today,
+        completionDelayMinutes: 15,
+        tier: InterventionTier.focused,
+      );
+      expect(
+        reminders.pending.values.single.presentation,
+        ReminderPresentation.focused,
+      );
+
+      wording.saved = NotificationWording.discreet;
+      await coordinator.rebuild();
+      expect(
+        reminders.pending.values.single.presentation,
+        ReminderPresentation.standard,
+      );
+    });
+
+    test('Gentle reminders are standard notifications', () async {
+      await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.today,
+        completionDelayMinutes: 15,
+      );
+      expect(
+        reminders.pending.values.single.presentation,
+        ReminderPresentation.standard,
+      );
+    });
+
+    test('the plan status reads full-screen access live', () async {
+      reminders.fullScreen = false;
+      var status = await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+        tier: InterventionTier.focused,
+      );
+      expect(status.fullScreenAllowed, isFalse);
+      reminders.fullScreen = true;
+      status = await coordinator.rebuild();
+      expect(status.fullScreenAllowed, isTrue);
     });
   });
 }

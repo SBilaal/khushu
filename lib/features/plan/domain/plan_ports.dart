@@ -3,9 +3,18 @@ import 'dart:convert';
 import 'package:meta/meta.dart';
 
 import 'arrival.dart';
+import 'notification_wording.dart';
 import 'check_in.dart';
 import 'occurrence.dart';
 import 'prayer_action_plan.dart';
+
+/// Remembers the lock-screen wording chosen on this device.
+abstract interface class NotificationWordingRepository {
+  /// The saved choice, or [NotificationWording.detailed] if none was made.
+  Future<NotificationWording> load();
+
+  Future<void> save(NotificationWording wording);
+}
 
 /// Persists the single active plan on this device.
 abstract interface class ActionPlanRepository {
@@ -46,16 +55,22 @@ final class ReminderPayload {
     required this.occurrenceId,
     required this.trigger,
     required this.deliveryId,
+    this.focused = false,
   });
 
   final String occurrenceId;
   final DeliveryTrigger trigger;
   final int deliveryId;
 
+  /// A Focused reminder: Android may show its Arrival over the lock screen
+  /// (read by `MainActivity.kt`).
+  final bool focused;
+
   String encode() => jsonEncode({
     'occurrenceId': occurrenceId,
     'trigger': trigger.name,
     'deliveryId': deliveryId,
+    if (focused) 'focused': true,
   });
 
   String idempotencyKeyFor(ArrivalAction action) =>
@@ -79,6 +94,7 @@ final class ReminderPayload {
         occurrenceId: occurrenceId,
         trigger: trigger,
         deliveryId: deliveryId,
+        focused: decoded['focused'] == true,
       );
     } on Object {
       return null;
@@ -90,10 +106,11 @@ final class ReminderPayload {
       other is ReminderPayload &&
       other.occurrenceId == occurrenceId &&
       other.trigger == trigger &&
-      other.deliveryId == deliveryId;
+      other.deliveryId == deliveryId &&
+      other.focused == focused;
 
   @override
-  int get hashCode => Object.hash(occurrenceId, trigger, deliveryId);
+  int get hashCode => Object.hash(occurrenceId, trigger, deliveryId, focused);
 }
 
 /// A notification response delivered from the OS (body tap or action button).
@@ -107,6 +124,16 @@ final class ReminderResponse {
   final ArrivalAction? action;
 }
 
+/// How strongly a reminder presents itself.
+enum ReminderPresentation {
+  /// An ordinary notification.
+  standard,
+
+  /// Focused Arrival: full screen on Android where allowed (else a
+  /// high-priority notification); time-sensitive on iPhone.
+  focused,
+}
+
 /// A notification the OS should show at [at].
 final class ReminderRequest {
   const ReminderRequest({
@@ -117,6 +144,7 @@ final class ReminderRequest {
     required this.title,
     required this.body,
     required this.actions,
+    this.presentation = ReminderPresentation.standard,
   });
 
   final int id;
@@ -126,11 +154,13 @@ final class ReminderRequest {
   final String title;
   final String body;
   final List<ArrivalAction> actions;
+  final ReminderPresentation presentation;
 
   ReminderPayload get payload => ReminderPayload(
     occurrenceId: occurrenceId,
     trigger: trigger,
     deliveryId: id,
+    focused: presentation == ReminderPresentation.focused,
   );
 }
 
@@ -162,4 +192,15 @@ abstract interface class ReminderScheduler {
 
   /// Opens the setting that grants exact timing.
   Future<void> openExactTimingSettings();
+
+  /// Whether a focused reminder can take over the screen (Android full-screen
+  /// intents). Always false on iPhone. Read live.
+  Future<bool> fullScreenAllowed();
+
+  /// Opens the setting that grants full-screen reminders.
+  Future<void> openFullScreenSettings();
+
+  /// Stops showing Khushu' over the lock screen after a full-screen Arrival,
+  /// so nothing else in the app is reachable without unlocking.
+  Future<void> releaseLockScreen();
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -22,10 +23,30 @@ final class LocalNotificationScheduler implements ReminderScheduler {
       StreamController<ReminderResponse>.broadcast();
   Future<void>? _ready;
 
-  static const _channelId = 'gentle-reminders';
-  static const _channelName = 'Prayer reminders';
-  static const _channelDescription =
-      'Reminders at the times in your prayer plan.';
+  // Android fixes a channel's importance when it is created, so each
+  // presentation has its own channel.
+  static const _gentleChannel = (
+    id: 'reminders',
+    name: 'Prayer reminders',
+    description: 'Gentle reminders at the times in your prayer plan.',
+    importance: Importance.defaultImportance,
+    priority: Priority.defaultPriority,
+  );
+  static const _focusedChannel = (
+    id: 'focused-reminders',
+    name: 'Focused reminders',
+    description:
+        'Focused Arrival: full screen where allowed, otherwise a '
+        'high-priority notification.',
+    importance: Importance.max,
+    priority: Priority.max,
+  );
+
+  /// The channel earlier versions created, removed on first use.
+  static const _retiredChannelId = 'gentle-reminders';
+
+  /// Implemented in `MainActivity.kt`.
+  static const _lockScreen = MethodChannel('khushu/lock_screen');
 
   static String _darwinCategoryId(DeliveryTrigger trigger) =>
       'khushu.${trigger.name}';
@@ -106,6 +127,7 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   @override
   Future<void> schedule(ReminderRequest request) async {
     await _init();
+    final focused = request.presentation == ReminderPresentation.focused;
     final scheduledDate = tz.TZDateTime.from(request.at, tz.UTC);
     if (!scheduledDate.isAfter(tz.TZDateTime.now(tz.UTC))) return;
     await _plugin.zonedSchedule(
@@ -115,31 +137,85 @@ final class LocalNotificationScheduler implements ReminderScheduler {
       scheduledDate: scheduledDate,
       payload: request.payload.encode(),
       notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channelId,
-          _channelName,
-          channelDescription: _channelDescription,
-          importance: Importance.high,
-          priority: Priority.high,
-          category: AndroidNotificationCategory.reminder,
-          actions: [
-            for (final action in request.actions)
-              AndroidNotificationAction(
-                action.id,
-                action.notificationLabel,
-                showsUserInterface: false,
-                cancelNotification: true,
-              ),
-          ],
-        ),
+        android: await _androidDetails(request),
         iOS: DarwinNotificationDetails(
-          categoryIdentifier: _darwinCategoryId(request.trigger),
+          // Discreet reminders carry no actions, so no action category.
+          categoryIdentifier: request.actions.isEmpty
+              ? null
+              : _darwinCategoryId(request.trigger),
+          // Focused on iPhone: time-sensitive, never a screen takeover.
+          interruptionLevel: focused
+              ? InterruptionLevel.timeSensitive
+              : InterruptionLevel.active,
         ),
       ),
       androidScheduleMode: await exactTimingAllowed()
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
     );
+  }
+
+  /// Focused uses the full-screen intent when Android allows it; otherwise
+  /// the same high-priority notification, visibly (Today and the plan say
+  /// so). Gentle is a standard notification.
+  Future<AndroidNotificationDetails> _androidDetails(
+    ReminderRequest request,
+  ) async {
+    final focused = request.presentation == ReminderPresentation.focused;
+    final channel = focused ? _focusedChannel : _gentleChannel;
+    if (_android case final android? when !_retiredChannelDeleted) {
+      _retiredChannelDeleted = true;
+      await android.deleteNotificationChannel(channelId: _retiredChannelId);
+    }
+    return AndroidNotificationDetails(
+      channel.id,
+      channel.name,
+      channelDescription: channel.description,
+      importance: channel.importance,
+      priority: channel.priority,
+      category: focused
+          ? AndroidNotificationCategory.alarm
+          : AndroidNotificationCategory.reminder,
+      fullScreenIntent: focused && await fullScreenAllowed(),
+      actions: [
+        for (final action in request.actions)
+          AndroidNotificationAction(
+            action.id,
+            action.notificationLabel,
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
+      ],
+    );
+  }
+
+  var _retiredChannelDeleted = false;
+
+  @override
+  Future<bool> fullScreenAllowed() async {
+    if (_android == null) return false;
+    try {
+      return await _lockScreen.invokeMethod<bool>('canUseFullScreenIntent') ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> openFullScreenSettings() async {
+    await _init();
+    await _android?.requestFullScreenIntentPermission();
+  }
+
+  @override
+  Future<void> releaseLockScreen() async {
+    if (_android == null) return;
+    try {
+      await _lockScreen.invokeMethod<void>('release');
+    } on MissingPluginException {
+      // Not running in the app's activity (for example, in a test).
+    }
   }
 
   @override

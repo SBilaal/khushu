@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/app/app.dart';
 import 'package:khushu/app/appearance/appearance_repository.dart';
+import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/schedule/domain/city_record.dart';
 import 'package:khushu/features/schedule/domain/ports.dart';
@@ -62,6 +63,7 @@ Widget khushuTestApp({
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
   AppearanceRepository? appearance,
+  NotificationWordingRepository? wording,
   DateTime? now,
   DateTime Function()? clock,
   ThemeMode themeMode = ThemeMode.light,
@@ -84,6 +86,9 @@ Widget khushuTestApp({
       appearanceRepositoryProvider.overrideWithValue(
         appearance ?? InMemoryAppearanceRepository(),
       ),
+      notificationWordingRepositoryProvider.overrideWithValue(
+        wording ?? InMemoryNotificationWordingRepository(),
+      ),
     ],
     child: KhushuApp(themeMode: themeMode),
   );
@@ -96,6 +101,7 @@ Future<void> pumpKhushu(
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
   AppearanceRepository? appearance,
+  NotificationWordingRepository? wording,
   DateTime? now,
   DateTime Function()? clock,
   ThemeMode themeMode = ThemeMode.light,
@@ -106,6 +112,7 @@ Future<void> pumpKhushu(
       planStore: planStore,
       reminders: reminders,
       appearance: appearance,
+      wording: wording,
       now: now,
       clock: clock,
       themeMode: themeMode,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:khushu/features/plan/domain/check_in.dart';
+import 'package:khushu/features/plan/domain/notification_wording.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
@@ -94,6 +95,11 @@ final class FakeReminderScheduler implements ReminderScheduler {
   /// reminders" access).
   bool exactAllowed = true;
   var exactSettingsOpened = 0;
+
+  /// Whether Android lets Khushu' show a reminder full screen.
+  bool fullScreen = true;
+  var fullScreenSettingsOpened = 0;
+  var lockScreenReleases = 0;
   final Map<int, ReminderRequest> pending = {};
   final StreamController<ReminderResponse> _responses =
       StreamController<ReminderResponse>.broadcast();
@@ -130,9 +136,33 @@ final class FakeReminderScheduler implements ReminderScheduler {
   Future<void> openExactTimingSettings() async => exactSettingsOpened++;
 
   @override
+  Future<bool> fullScreenAllowed() async => fullScreen;
+
+  @override
+  Future<void> openFullScreenSettings() async => fullScreenSettingsOpened++;
+
+  @override
+  Future<void> releaseLockScreen() async => lockScreenReleases++;
+
+  @override
   Future<bool> requestPermission() async {
     permissionRequests++;
     if (grantOnRequest) allowed = true;
     return allowed;
   }
+}
+
+/// Keeps the lock-screen wording choice in memory.
+final class InMemoryNotificationWordingRepository
+    implements NotificationWordingRepository {
+  InMemoryNotificationWordingRepository([this.saved]);
+
+  NotificationWording? saved;
+
+  @override
+  Future<NotificationWording> load() async =>
+      saved ?? NotificationWording.detailed;
+
+  @override
+  Future<void> save(NotificationWording wording) async => saved = wording;
 }

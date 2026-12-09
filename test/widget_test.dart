@@ -93,6 +93,11 @@ void main() {
     await pumpKhushu(tester);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Appearance specimen'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Appearance specimen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Night'));

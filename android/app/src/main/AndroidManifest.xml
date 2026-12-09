@@ -4,6 +4,10 @@
     <!-- Reminders at the planned minute ("Alarms & reminders"). Asked for
          from Today; without it reminders fall back to inexact alarms. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Focused Arrival over the lock screen. From Android 14 the user
+         grants it; without it Focused falls back to a high-priority
+         notification. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <application
         android:label="khushu"
         android:name="${applicationName}"

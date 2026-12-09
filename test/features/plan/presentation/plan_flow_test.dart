@@ -291,7 +291,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.textContaining('Not available yet'), findsNWidgets(2));
+    // Only Strict is still to come (ticket 07).
+    expect(find.textContaining('Not available yet'), findsOneWidget);
 
     await tapVisible(tester, find.byKey(const Key('completion-delay-row')));
     expect(find.text(completionDelayHeadline), findsOneWidget);
