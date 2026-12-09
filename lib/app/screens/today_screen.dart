@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:khushu/app/theme/khushu_colors.dart';
@@ -361,32 +360,20 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         if (status.plan != null &&
             status.notificationsAllowed &&
             !status.exactTimingAllowed)
-          CapabilityNote(
+          KhushuCapabilityNote(
             key: const Key('exact-timing-off'),
             text: 'Reminders can arrive up to an hour late on this phone.',
             action: (
-              'Allow exact timing',
-              () =>
+              label: 'Allow exact timing',
+              onPressed: () =>
                   ref.read(reminderSchedulerProvider).openExactTimingSettings(),
             ),
           ),
-        // Focused on Android, detailed wording, no full-screen access.
+        // Only the repairable state: Discreet is the user's own choice.
         if (status.plan?.tier == InterventionTier.focused &&
             status.notificationsAllowed &&
-            status.wording == NotificationWording.detailed &&
-            !status.fullScreenAllowed &&
-            defaultTargetPlatform == TargetPlatform.android)
-          CapabilityNote(
-            key: const Key('full-screen-off'),
-            text:
-                'Full-screen access is off, so Focused arrives as a '
-                'high-priority notification.',
-            action: (
-              'Allow full screen',
-              () =>
-                  ref.read(reminderSchedulerProvider).openFullScreenSettings(),
-            ),
-          ),
+            status.wording == NotificationWording.detailed)
+          FocusedCapabilityNote(status: status),
         if (status.finished)
           note(
             'This plan has no reminders left. Set it again when you are '

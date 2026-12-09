@@ -8,6 +8,8 @@ import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONException
+import org.json.JSONObject
 
 /**
  * Focused Arrival: a Focused reminder's full-screen intent opens Arrival over
@@ -40,7 +42,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "canUseFullScreenIntent" -> result.success(canUseFullScreenIntent())
                     "release" -> {
-                        release()
+                        releaseLockScreen()
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -58,11 +60,15 @@ class MainActivity : FlutterActivity() {
         // action and the reminder's payload.
         if (intent?.action != "SELECT_NOTIFICATION") return
         val payload = intent.getStringExtra("payload") ?: return
-        if (!payload.contains("\"focused\":true")) return
-        setLockScreenFlags(true)
+        val focused = try {
+            JSONObject(payload).optBoolean("focused", false)
+        } catch (e: JSONException) {
+            false
+        }
+        if (focused) setLockScreenFlags(true)
     }
 
-    private fun release() {
+    private fun releaseLockScreen() {
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         setLockScreenFlags(false)
         if (locked) moveTaskToBack(true)

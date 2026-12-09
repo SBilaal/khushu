@@ -127,7 +127,6 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   @override
   Future<void> schedule(ReminderRequest request) async {
     await _init();
-    final focused = request.presentation == ReminderPresentation.focused;
     final scheduledDate = tz.TZDateTime.from(request.at, tz.UTC);
     if (!scheduledDate.isAfter(tz.TZDateTime.now(tz.UTC))) return;
     await _plugin.zonedSchedule(
@@ -143,10 +142,8 @@ final class LocalNotificationScheduler implements ReminderScheduler {
           categoryIdentifier: request.actions.isEmpty
               ? null
               : _darwinCategoryId(request.trigger),
-          // Focused on iPhone: time-sensitive, never a screen takeover.
-          interruptionLevel: focused
-              ? InterruptionLevel.timeSensitive
-              : InterruptionLevel.active,
+          // No time-sensitive entitlement, so Focused on iPhone is an
+          // ordinary notification (the plan screen says so).
         ),
       ),
       androidScheduleMode: await exactTimingAllowed()
@@ -155,14 +152,17 @@ final class LocalNotificationScheduler implements ReminderScheduler {
     );
   }
 
-  /// Focused uses the full-screen intent when Android allows it; otherwise
-  /// the same high-priority notification, visibly (Today and the plan say
-  /// so). Gentle is a standard notification.
+  /// A Focused arrival uses the full-screen intent when Android allows it;
+  /// otherwise, like other Focused reminders, a high-priority notification
+  /// (Today and the plan say so). Gentle is a standard notification.
   Future<AndroidNotificationDetails> _androidDetails(
     ReminderRequest request,
   ) async {
-    final focused = request.presentation == ReminderPresentation.focused;
-    final channel = focused ? _focusedChannel : _gentleChannel;
+    final presentation = request.presentation;
+    final takeover = presentation == ReminderPresentation.takeover;
+    final channel = presentation == ReminderPresentation.standard
+        ? _gentleChannel
+        : _focusedChannel;
     if (_android case final android? when !_retiredChannelDeleted) {
       _retiredChannelDeleted = true;
       await android.deleteNotificationChannel(channelId: _retiredChannelId);
@@ -173,10 +173,10 @@ final class LocalNotificationScheduler implements ReminderScheduler {
       channelDescription: channel.description,
       importance: channel.importance,
       priority: channel.priority,
-      category: focused
+      category: takeover
           ? AndroidNotificationCategory.alarm
           : AndroidNotificationCategory.reminder,
-      fullScreenIntent: focused && await fullScreenAllowed(),
+      fullScreenIntent: takeover && await fullScreenAllowed(),
       actions: [
         for (final action in request.actions)
           AndroidNotificationAction(

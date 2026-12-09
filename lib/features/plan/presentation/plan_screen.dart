@@ -8,9 +8,7 @@ import '../../../app/theme/khushu_typography.dart';
 import '../../../app/widgets/widgets.dart';
 import '../../schedule/domain/daily_schedule.dart';
 import '../../schedule/presentation/schedule_providers.dart';
-import '../domain/notification_wording.dart';
 import '../domain/prayer_action_plan.dart';
-import '../application/prayer_action_plan_coordinator.dart';
 import 'completion_delay_screen.dart';
 import 'plan_providers.dart';
 import 'plan_widgets.dart';
@@ -92,34 +90,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         InterventionTier.gentle => 'A standard notification.',
         InterventionTier.focused =>
           iPhone
-              ? 'Time-sensitive notification. No full-screen takeover on '
-                    'iPhone.'
-              : 'Full screen where allowed, else heads-up.',
+              ? 'A standard notification on iPhone. No full-screen takeover.'
+              : 'Full screen where allowed, else a high-priority '
+                    'notification.',
       };
-
-  /// What Focused will actually do on this phone, read live, with the way
-  /// to change it.
-  List<Widget> _focusedState(BuildContext context, PlanStatus? status) {
-    if (status == null) return const [];
-    final (text, action) = switch (status) {
-      PlanStatus(wording: NotificationWording.discreet) => (
-        'Discreet wording is on, so Focused stays a notification on the '
-            'lock screen.',
-        null,
-      ),
-      PlanStatus(fullScreenAllowed: false) => (
-        'Full-screen access is off, so Focused arrives as a high-priority '
-            'notification.',
-        (
-          'Allow full screen',
-          () => ref.read(reminderSchedulerProvider).openFullScreenSettings(),
-        ),
-      ),
-      _ => (null, null),
-    };
-    if (text == null) return const [];
-    return [CapabilityNote(text: text, action: action)];
-  }
 
   Future<void> _turnOff() =>
       _run(() => ref.read(planCoordinatorProvider).disarm());
@@ -258,11 +232,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       selected: _tier == tier,
                       onTap: () => setState(() => _tier = tier),
                     ),
-                  if (_tier == InterventionTier.focused && !iPhone)
-                    ..._focusedState(
-                      context,
-                      ref.watch(planStatusProvider).value,
-                    ),
+                  if (_tier == InterventionTier.focused)
+                    if (ref.watch(planStatusProvider).value case final status?)
+                      FocusedCapabilityNote(status: status),
                   _ArrivalOption(
                     title: 'Strict',
                     support: iPhone

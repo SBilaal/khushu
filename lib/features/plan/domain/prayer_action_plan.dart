@@ -107,18 +107,18 @@ enum ArmingPeriod {
   final String label;
 }
 
-/// How strongly the app intervenes. Focused and Strict come in later work.
+/// How strongly the app intervenes. Strict comes in later work.
 enum InterventionTier {
-  gentle('Gentle', 'A standard notification.'),
+  /// A standard notification.
+  gentle('Gentle'),
 
-  /// Android: full screen where allowed, else a high-priority notification.
-  /// iPhone: a time-sensitive notification, never a screen takeover.
-  focused('Focused', 'Full screen where allowed, else heads-up.');
+  /// Android: the arrival takes over the screen where allowed, else a
+  /// high-priority notification. iPhone: a standard notification.
+  focused('Focused');
 
-  const InterventionTier(this.label, this.description);
+  const InterventionTier(this.label);
 
   final String label;
-  final String description;
 }
 
 /// The single active plan on this device: which prayers to act on, when,

@@ -129,9 +129,13 @@ enum ReminderPresentation {
   /// An ordinary notification.
   standard,
 
-  /// Focused Arrival: full screen on Android where allowed (else a
-  /// high-priority notification); time-sensitive on iPhone.
-  focused,
+  /// Focused, high priority (heads-up on Android), never full screen:
+  /// follow-ups, completion prompts and any Discreet Focused reminder.
+  priority,
+
+  /// A Focused Arrival: full screen on Android where allowed, otherwise the
+  /// same high-priority notification.
+  takeover,
 }
 
 /// A notification the OS should show at [at].
@@ -160,7 +164,7 @@ final class ReminderRequest {
     occurrenceId: occurrenceId,
     trigger: trigger,
     deliveryId: id,
-    focused: presentation == ReminderPresentation.focused,
+    focused: presentation == ReminderPresentation.takeover,
   );
 }
 

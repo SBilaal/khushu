@@ -860,8 +860,8 @@ void main() {
       expect('${prompt.title} ${prompt.body}', isNot(contains('Dhuhr')));
     });
 
-    test('Focused asks for the focused presentation, and discreet wording '
-        'keeps it an ordinary notification', () async {
+    test('only a detailed Focused arrival takes over; Discreet and later '
+        'Focused reminders stay high priority', () async {
       await coordinator.arm(
         rules: {Prayer.dhuhr: const OffsetRule(0)},
         arming: ArmingPeriod.today,
@@ -870,15 +870,24 @@ void main() {
       );
       expect(
         reminders.pending.values.single.presentation,
-        ReminderPresentation.focused,
+        ReminderPresentation.takeover,
       );
+      expect(reminders.pending.values.single.payload.focused, isTrue);
 
       wording.saved = NotificationWording.discreet;
       await coordinator.rebuild();
       expect(
         reminders.pending.values.single.presentation,
-        ReminderPresentation.standard,
+        ReminderPresentation.priority,
       );
+      expect(reminders.pending.values.single.payload.focused, isFalse);
+
+      wording.saved = NotificationWording.detailed;
+      now = calculated(sunday, DailyTime.dhuhr);
+      await coordinator.beginPreparation('occurrence-1');
+      final prompt = reminders.pending.values.single;
+      expect(prompt.trigger, DeliveryTrigger.completionPrompt);
+      expect(prompt.presentation, ReminderPresentation.priority);
     });
 
     test('Gentle reminders are standard notifications', () async {

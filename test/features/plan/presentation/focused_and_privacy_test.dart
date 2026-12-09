@@ -84,7 +84,7 @@ void main() {
     await tapVisible(tester, find.text('Save plan'));
     expect(store.plan!.tier, InterventionTier.focused);
     expect(reminders.pending.values.map((r) => r.presentation).toSet(), {
-      ReminderPresentation.focused,
+      ReminderPresentation.takeover,
     });
     await tester.scrollUntilVisible(
       find.byKey(const Key('full-screen-off')),
@@ -114,8 +114,8 @@ void main() {
     expect(find.text(fallback), findsNothing);
   });
 
-  testWidgets('on iPhone, Focused is a time-sensitive notification and '
-      'nothing claims a screen takeover', (tester) async {
+  testWidgets('on iPhone, Focused is a standard notification and nothing '
+      'claims a screen takeover', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
       await pumpKhushu(
@@ -135,7 +135,7 @@ void main() {
       );
       expect(
         find.text(
-          'Time-sensitive notification. No full-screen takeover on iPhone.',
+          'A standard notification on iPhone. No full-screen takeover.',
         ),
         findsOneWidget,
       );
@@ -148,7 +148,9 @@ void main() {
   });
 
   testWidgets('Discreet wording in Settings hides the prayer on every '
-      'reminder, and Focused then stays a notification', (tester) async {
+      'reminder, and Focused then stays high priority without full screen', (
+    tester,
+  ) async {
     final wording = InMemoryNotificationWordingRepository();
     final reminders = FakeReminderScheduler();
     await pumpKhushu(
@@ -171,17 +173,19 @@ void main() {
     expect(reminders.pending.values.map((r) => r.title).toSet(), {
       'A reminder is waiting.',
     });
-    expect(reminders.pending.values.map((r) => r.presentation).toSet(), {
-      ReminderPresentation.standard,
-    });
+    expect(
+      reminders.pending.values.map((r) => r.presentation),
+      everyElement(ReminderPresentation.priority),
+    );
+    expect(find.byKey(const Key('focused-discreet')), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await openPlan(tester);
     await tester.scrollUntilVisible(
       find.text(
-        'Discreet wording is on, so Focused stays a notification on the '
-        'lock screen.',
+        'Discreet wording is on, so Focused arrives as a high-priority '
+        'notification, not full screen.',
       ),
       200,
       scrollable: find.byType(Scrollable).last,

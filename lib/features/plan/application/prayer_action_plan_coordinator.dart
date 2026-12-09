@@ -63,7 +63,7 @@ final class PrayerActionPlanCoordinator {
        _plans = plans,
        _occurrences = occurrences,
        _reminders = reminders,
-       _wording = wording,
+       _wordingRepository = wording,
        _planner = planner,
        _zones = zones,
        _clock = clock,
@@ -78,7 +78,7 @@ final class PrayerActionPlanCoordinator {
   final ActionPlanRepository _plans;
   final OccurrenceStore _occurrences;
   final ReminderScheduler _reminders;
-  final NotificationWordingRepository _wording;
+  final NotificationWordingRepository _wordingRepository;
   final OccurrencePlanner _planner;
   final ZoneConverter _zones;
   final DateTime Function() _clock;
@@ -144,7 +144,7 @@ final class PrayerActionPlanCoordinator {
     final deliveries = await _occurrences.deliveries();
     final events = await _occurrences.events();
     final followUpIds = await _occurrences.followUpOccurrenceIds();
-    final wording = await _wording.load();
+    final wording = await _wordingRepository.load();
 
     final snapshotsById = <String, OccurrenceSnapshot>{
       for (final s in snapshots) s.id: s,
@@ -401,7 +401,12 @@ final class PrayerActionPlanCoordinator {
       await _reminders.cancel(id);
     }
     await _reminders.schedule(
-      _request(completionDelivery, snapshot, plan, await _wording.load()),
+      _request(
+        completionDelivery,
+        snapshot,
+        plan,
+        await _wordingRepository.load(),
+      ),
     );
 
     final event = CheckInEvent(
@@ -601,7 +606,12 @@ final class PrayerActionPlanCoordinator {
           await _reminders.cancel(id);
         }
         await _reminders.schedule(
-          _request(followUpDelivery, snapshot, plan, await _wording.load()),
+          _request(
+            followUpDelivery,
+            snapshot,
+            plan,
+            await _wordingRepository.load(),
+          ),
         );
 
         await _occurrences.apply(
@@ -704,7 +714,8 @@ final class PrayerActionPlanCoordinator {
 
   /// The notification for [delivery]. Discreet wording reveals neither the
   /// prayer nor its status (mockup `1d`), so it carries no action buttons; it
-  /// also never takes over the lock screen, which would show the prayer.
+  /// also never takes over the lock screen, which would show the prayer. Only
+  /// a Focused arrival takes over; Focused follow-ups stay high priority.
   ReminderRequest _request(
     ScheduledDelivery delivery,
     OccurrenceSnapshot snapshot,
@@ -737,9 +748,13 @@ final class PrayerActionPlanCoordinator {
       title: title,
       body: body,
       actions: discreet ? const [] : delivery.trigger.actions,
-      presentation: plan?.tier == InterventionTier.focused && !discreet
-          ? ReminderPresentation.focused
-          : ReminderPresentation.standard,
+      presentation: switch (plan?.tier) {
+        InterventionTier.focused
+            when delivery.trigger == DeliveryTrigger.arrival && !discreet =>
+          ReminderPresentation.takeover,
+        InterventionTier.focused => ReminderPresentation.priority,
+        _ => ReminderPresentation.standard,
+      },
     );
   }
 }
