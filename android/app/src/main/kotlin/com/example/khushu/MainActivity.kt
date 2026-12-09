@@ -1,5 +1,172 @@
 package com.example.khushu
 
+import android.app.AppOpsManager
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Process
+import android.os.SystemClock
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import org.json.JSONException
+import org.json.JSONObject
 
-class MainActivity : FlutterActivity()
+/**
+ * Focused Arrival: a Focused reminder's full-screen intent opens Arrival over
+ * the lock screen. Only that launch shows over the lock screen; leaving
+ * Arrival calls `release`, which stops showing over it and, if the phone is
+ * still locked, steps back behind the lock so nothing else is reachable.
+ */
+class MainActivity : FlutterActivity() {
+    private companion object {
+        const val MIUI_OP_SHOW_WHEN_LOCKED = 10020
+        const val MIUI_OP_BACKGROUND_START_ACTIVITY = 10021
+        const val FOCUSED_LAUNCH_GRACE_MS = 5_000L
+    }
+
+    private var focusedLaunchAt = Long.MIN_VALUE / 2
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showOverLockScreenIfFocused(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        showOverLockScreenIfFocused(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Screen off or app left: the next wake shows the lock screen, not
+        // Khushu'. Only a new Focused reminder shows over it again. A stop
+        // queued by the screen going off can land just after a Focused
+        // launch; clearing then would hide the Arrival it just showed.
+        if (SystemClock.elapsedRealtime() - focusedLaunchAt > FOCUSED_LAUNCH_GRACE_MS) {
+            setLockScreenFlags(false)
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "khushu/lock_screen")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canUseFullScreenIntent" -> result.success(canUseFullScreenIntent())
+                    "openFullScreenSettings" -> {
+                        openFullScreenSettings()
+                        result.success(null)
+                    }
+                    "release" -> {
+                        releaseLockScreen()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * Whether a full-screen intent can actually open Arrival over the lock
+     * screen. Android grants it at install below 14; from 14 the user
+     * decides. Xiaomi (MIUI/HyperOS) adds its own "Show on lock screen" and
+     * "Open new windows while running in the background" permissions, which
+     * block the takeover even when Android allows it.
+     */
+    private fun canUseFullScreenIntent(): Boolean {
+        val android = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        return android && (!isXiaomi() ||
+            (miuiOpAllowed(MIUI_OP_SHOW_WHEN_LOCKED) &&
+                miuiOpAllowed(MIUI_OP_BACKGROUND_START_ACTIVITY)))
+    }
+
+    /** Opens the setting that [canUseFullScreenIntent] found switched off. */
+    private fun openFullScreenSettings() {
+        val miui = Intent("miui.intent.action.APP_PERM_EDITOR")
+            .setClassName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.permissions.PermissionsEditorActivity",
+            )
+            .putExtra("extra_pkgname", packageName)
+        val android = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            Intent(
+                Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                Uri.parse("package:$packageName"),
+            )
+        } else {
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName"),
+            )
+        }
+        val first = if (isXiaomi()) listOf(miui, android) else listOf(android)
+        for (intent in first) {
+            try {
+                startActivity(intent)
+                return
+            } catch (e: ActivityNotFoundException) {
+                // Try the next one.
+            } catch (e: SecurityException) {
+                // Not exported on this build; try the next one.
+            }
+        }
+    }
+
+    private fun isXiaomi(): Boolean =
+        Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
+
+    /** Reads a MIUI-only app op; unknown or unreadable counts as allowed. */
+    private fun miuiOpAllowed(op: Int): Boolean = try {
+        val appOps = getSystemService(AppOpsManager::class.java)
+        val check = AppOpsManager::class.java.getMethod(
+            "checkOpNoThrow",
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            String::class.java,
+        )
+        check.invoke(appOps, op, Process.myUid(), packageName) ==
+            AppOpsManager.MODE_ALLOWED
+    } catch (e: Exception) {
+        true
+    }
+
+    private fun showOverLockScreenIfFocused(intent: Intent?) {
+        // The notification plugin's tap and full-screen intents carry this
+        // action and the reminder's payload.
+        if (intent?.action != "SELECT_NOTIFICATION") return
+        val payload = intent.getStringExtra("payload") ?: return
+        val focused = try {
+            JSONObject(payload).optBoolean("focused", false)
+        } catch (e: JSONException) {
+            false
+        }
+        if (!focused) return
+        focusedLaunchAt = SystemClock.elapsedRealtime()
+        setLockScreenFlags(true)
+    }
+
+    private fun releaseLockScreen() {
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        setLockScreenFlags(false)
+        if (locked) moveTaskToBack(true)
+    }
+
+    private fun setLockScreenFlags(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) window.addFlags(flags) else window.clearFlags(flags)
+        }
+    }
+}

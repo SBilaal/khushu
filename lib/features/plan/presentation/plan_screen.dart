@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +11,7 @@ import '../../schedule/presentation/schedule_providers.dart';
 import '../domain/prayer_action_plan.dart';
 import 'completion_delay_screen.dart';
 import 'plan_providers.dart';
+import 'plan_widgets.dart';
 import 'prayer_time_screen.dart';
 import 'rule_format.dart';
 
@@ -45,6 +47,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   };
   late final Set<Prayer> _selected = {...?widget.current?.selected};
   late var _arming = widget.current?.arming ?? ArmingPeriod.recurring;
+  late var _tier = widget.current?.tier ?? InterventionTier.gentle;
   late var _delay =
       widget.current?.completionDelayMinutes ??
       PrayerActionPlan.defaultCompletionDelayMinutes;
@@ -78,8 +81,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           rules: {for (final p in _selected) p: _rules[p]!},
           arming: _arming,
           completionDelayMinutes: _delay,
+          tier: _tier,
         ),
   );
+
+  static String _tierSupport(InterventionTier tier, {required bool iPhone}) =>
+      switch (tier) {
+        InterventionTier.gentle => 'A standard notification.',
+        InterventionTier.focused =>
+          iPhone
+              ? 'A standard notification on iPhone. No full-screen takeover.'
+              : 'Full screen where allowed, else a high-priority '
+                    'notification.',
+      };
 
   Future<void> _turnOff() =>
       _run(() => ref.read(planCoordinatorProvider).disarm());
@@ -135,6 +149,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Copy states what this platform can do (no false parity, mockup 6b).
+    final iPhone = defaultTargetPlatform == TargetPlatform.iOS;
     final type = context.khushuType;
     final colors = context.khushuColors;
     return Scaffold(
@@ -209,18 +225,21 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   const KhushuEyebrow('Arrival'),
                   const SizedBox(height: KhushuSpacing.small),
                   const Divider(height: 1),
+                  for (final tier in InterventionTier.values)
+                    _ArrivalOption(
+                      title: tier.label,
+                      support: _tierSupport(tier, iPhone: iPhone),
+                      selected: _tier == tier,
+                      onTap: () => setState(() => _tier = tier),
+                    ),
+                  if (_tier == InterventionTier.focused)
+                    if (ref.watch(planStatusProvider).value case final status?)
+                      FocusedCapabilityNote(status: status),
                   _ArrivalOption(
-                    title: InterventionTier.gentle.label,
-                    support: 'A standard notification.',
-                    selected: true,
-                  ),
-                  const _ArrivalOption(
-                    title: 'Focused',
-                    support: 'Full screen where allowed. Not available yet.',
-                  ),
-                  const _ArrivalOption(
                     title: 'Strict',
-                    support: 'Android only. Not available yet.',
+                    support: iPhone
+                        ? 'Needs Android Device Admin.'
+                        : 'Android only. Not available yet.',
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: KhushuSpacing.relatedGap),
@@ -348,17 +367,21 @@ class _ArrivalOption extends StatelessWidget {
     required this.title,
     required this.support,
     this.selected = false,
+    this.onTap,
   });
 
   final String title;
   final String support;
   final bool selected;
 
+  /// Null for a style that is not available.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final type = context.khushuType;
     final colors = context.khushuColors;
-    final enabled = selected;
+    final enabled = onTap != null;
     final ink = enabled ? colors.textPrimary : colors.textSupport;
     return Semantics(
       inMutuallyExclusiveGroup: true,
@@ -366,48 +389,52 @@ class _ArrivalOption extends StatelessWidget {
       enabled: enabled,
       label: '$title. $support',
       excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 64),
-        padding: const EdgeInsets.symmetric(vertical: KhushuSpacing.medium),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.divider)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? colors.textEmphasis : colors.divider,
-                  width: selected ? 6 : 1.5,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(vertical: KhushuSpacing.medium),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.divider)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? colors.textEmphasis : colors.divider,
+                    width: selected ? 6 : 1.5,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: KhushuSpacing.large),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: type.bodyLarge.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: ink,
+              const SizedBox(width: KhushuSpacing.large),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: type.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: ink,
+                      ),
                     ),
-                  ),
-                  Text(
-                    support,
-                    style: type.label.copyWith(
-                      fontWeight: FontWeight.w400,
-                      color: colors.textSupport,
+                    Text(
+                      support,
+                      style: type.label.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: colors.textSupport,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

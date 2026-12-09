@@ -10,6 +10,7 @@ import '../application/prayer_action_plan_coordinator.dart';
 import '../domain/arrival.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
+import 'drift_notification_wording_repository.dart';
 import 'drift_plan_store.dart';
 import 'local_notification_scheduler.dart';
 
@@ -35,6 +36,7 @@ Future<void> khushuBackgroundNotificationResponse(
       plans: store,
       occurrences: store,
       reminders: scheduler,
+      wording: DriftNotificationWordingRepository(database),
       planner: OccurrencePlanner(calculator: calculator, zones: zones),
       zones: zones,
       clock: DateTime.now,

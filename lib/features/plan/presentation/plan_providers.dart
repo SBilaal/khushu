@@ -5,6 +5,7 @@ import '../../schedule/presentation/schedule_providers.dart';
 import '../application/prayer_action_plan_coordinator.dart';
 import '../domain/arrival.dart';
 import '../domain/check_in.dart';
+import '../domain/notification_wording.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
 
@@ -22,12 +23,20 @@ final reminderSchedulerProvider = Provider<ReminderScheduler>(
   (ref) => throw StateError('reminderSchedulerProvider must be overridden.'),
 );
 
+final notificationWordingRepositoryProvider =
+    Provider<NotificationWordingRepository>(
+      (ref) => throw StateError(
+        'notificationWordingRepositoryProvider must be overridden.',
+      ),
+    );
+
 final planCoordinatorProvider = Provider<PrayerActionPlanCoordinator>(
   (ref) => PrayerActionPlanCoordinator(
     profiles: ref.watch(profileRepositoryProvider),
     plans: ref.watch(actionPlanRepositoryProvider),
     occurrences: ref.watch(occurrenceStoreProvider),
     reminders: ref.watch(reminderSchedulerProvider),
+    wording: ref.watch(notificationWordingRepositoryProvider),
     planner: OccurrencePlanner(
       calculator: ref.watch(calculatorProvider),
       zones: ref.watch(zoneConverterProvider),
@@ -36,6 +45,12 @@ final planCoordinatorProvider = Provider<PrayerActionPlanCoordinator>(
     clock: ref.watch(clockProvider),
     newId: const Uuid().v4,
   ),
+);
+
+/// The lock-screen wording chosen on this device.
+final notificationWordingProvider = FutureProvider<NotificationWording>(
+  (ref) => ref.watch(notificationWordingRepositoryProvider).load(),
+  retry: (retryCount, error) => null,
 );
 
 /// The plan and its upcoming reminders. Loading it rebuilds the reminders,

@@ -9,10 +9,12 @@ import 'package:khushu/app/widgets/widgets.dart';
 import 'package:khushu/features/plan/application/prayer_action_plan_coordinator.dart';
 import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
+import 'package:khushu/features/plan/domain/notification_wording.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
 import 'package:khushu/features/plan/presentation/arrival_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
+import 'package:khushu/features/plan/presentation/plan_widgets.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
 import 'package:khushu/features/schedule/domain/daily_schedule.dart';
@@ -358,29 +360,20 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         if (status.plan != null &&
             status.notificationsAllowed &&
             !status.exactTimingAllowed)
-          Padding(
+          KhushuCapabilityNote(
             key: const Key('exact-timing-off'),
-            padding: const EdgeInsets.only(top: KhushuSpacing.medium),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Reminders can arrive up to an hour late on this phone.',
-                  style: type.body.copyWith(color: colors.textSupport),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.textEmphasis,
-                    padding: EdgeInsets.zero,
-                  ),
-                  onPressed: () => ref
-                      .read(reminderSchedulerProvider)
-                      .openExactTimingSettings(),
-                  child: const Text('Allow exact timing'),
-                ),
-              ],
+            text: 'Reminders can arrive up to an hour late on this phone.',
+            action: (
+              label: 'Allow exact timing',
+              onPressed: () =>
+                  ref.read(reminderSchedulerProvider).openExactTimingSettings(),
             ),
           ),
+        // Only the repairable state: Discreet is the user's own choice.
+        if (status.plan?.tier == InterventionTier.focused &&
+            status.notificationsAllowed &&
+            status.wording == NotificationWording.detailed)
+          FocusedCapabilityNote(status: status),
         if (status.finished)
           note(
             'This plan has no reminders left. Set it again when you are '

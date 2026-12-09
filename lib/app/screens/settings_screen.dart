@@ -1,21 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_palette.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
 import 'package:khushu/app/widgets/widgets.dart';
+import 'package:khushu/features/plan/application/prayer_action_plan_coordinator.dart';
+import 'package:khushu/features/plan/domain/notification_wording.dart';
+import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
+import 'package:khushu/features/plan/presentation/plan_widgets.dart';
 import 'package:khushu/features/schedule/presentation/calculation_settings_screen.dart';
 import 'package:khushu/features/schedule/presentation/schedule_providers.dart';
 
-/// The Settings hub (mockup `1k`). In v1 it gathers the schedule entries and
-/// appearance; privacy, backup and local-data deletion join it with the
+/// The Settings hub (mockup `1k`): the schedule entries, privacy (lock-screen
+/// wording) and appearance. Backup and local-data deletion join it with the
 /// tickets that build them.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key, required this.onThemeChanged});
 
   final ValueChanged<ThemeMode> onThemeChanged;
+
+  /// Saves the wording, then rebuilds reminders so the ones already
+  /// scheduled use it too.
+  Future<void> _setWording(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationWording wording,
+  ) async {
+    try {
+      await ref.read(notificationWordingRepositoryProvider).save(wording);
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That change could not be saved.')),
+        );
+      }
+      return;
+    } finally {
+      ref.invalidate(notificationWordingProvider);
+    }
+    ref.invalidate(planStatusProvider);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,7 +110,48 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              // What Focused can do on this phone, and how to change it.
+              if (plan case PlanStatus(
+                plan: PrayerActionPlan(tier: InterventionTier.focused),
+              ))
+                FocusedCapabilityNote(status: plan),
             ],
+            const SizedBox(height: KhushuSpacing.sectionGap),
+            const KhushuEyebrow('Privacy'),
+            const SizedBox(height: KhushuSpacing.xSmall),
+            const Divider(),
+            // The picker sits under its label, as Appearance does, so large
+            // text never squeezes it.
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: KhushuSpacing.medium,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Lock-screen wording', style: type.label),
+                  Text(
+                    'Discreet hides prayer and status.',
+                    style: type.body.copyWith(
+                      color: context.khushuColors.textSupport,
+                    ),
+                  ),
+                  const SizedBox(height: KhushuSpacing.small),
+                  KhushuSegmentedPicker<NotificationWording>(
+                    label: 'Lock-screen wording',
+                    value:
+                        ref.watch(notificationWordingProvider).value ??
+                        NotificationWording.detailed,
+                    onChanged: (wording) => _setWording(context, ref, wording),
+                    segments: [
+                      for (final w in NotificationWording.values)
+                        KhushuSegment(value: w, label: w.label),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Divider(),
             const SizedBox(height: KhushuSpacing.sectionGap),
             const KhushuEyebrow('Appearance'),
             const SizedBox(height: KhushuSpacing.xSmall),

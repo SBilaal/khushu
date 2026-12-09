@@ -1,8 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/khushu_colors.dart';
 import '../../../app/theme/khushu_layout.dart';
 import '../../../app/theme/khushu_typography.dart';
+import '../../../app/widgets/widgets.dart';
+import '../application/prayer_action_plan_coordinator.dart';
+import '../domain/notification_wording.dart';
+import 'plan_providers.dart';
 
 /// A large serif value with − and + either side and a mono caption under
 /// it, as in `1i` and `6e`. Null callbacks disable a button at its limit.
@@ -154,5 +160,42 @@ class FactsCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// What a Focused plan will actually do on this Android phone, read live,
+/// with the way to change it: nothing when it can take over the screen.
+/// iPhone never takes over, which the plan's tier copy already says.
+class FocusedCapabilityNote extends ConsumerWidget {
+  const FocusedCapabilityNote({super.key, required this.status});
+
+  final PlanStatus status;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      return const SizedBox.shrink();
+    }
+    return switch (status) {
+      PlanStatus(wording: NotificationWording.discreet) =>
+        const KhushuCapabilityNote(
+          key: Key('focused-discreet'),
+          text:
+              'Discreet wording is on, so Focused arrives as a high-priority '
+              'notification, not full screen.',
+        ),
+      PlanStatus(fullScreenAllowed: false) => KhushuCapabilityNote(
+        key: const Key('full-screen-off'),
+        text:
+            'Full-screen access is off, so Focused arrives as a high-priority '
+            'notification.',
+        action: (
+          label: 'Allow full screen',
+          onPressed: () =>
+              ref.read(reminderSchedulerProvider).openFullScreenSettings(),
+        ),
+      ),
+      _ => const SizedBox.shrink(),
+    };
   }
 }
