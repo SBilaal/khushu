@@ -234,6 +234,23 @@ void main() {
     },
   );
 
+  test(
+    'the plan status says whether reminders can arrive to the minute',
+    () async {
+      reminders.exactAllowed = false;
+      var status = await coordinator.arm(
+        rules: {Prayer.isha: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+      );
+      expect(status.exactTimingAllowed, isFalse);
+
+      reminders.exactAllowed = true;
+      status = await coordinator.rebuild();
+      expect(status.exactTimingAllowed, isTrue);
+    },
+  );
+
   test('delivery ids depend on occurrence, plan revision and trigger only', () {
     int id(String occurrence, int revision) => ScheduledDelivery.idFor(
       occurrenceId: occurrence,

@@ -19,6 +19,7 @@ final class PlanStatus {
     required this.plan,
     required this.upcoming,
     required this.notificationsAllowed,
+    this.exactTimingAllowed = true,
   });
 
   /// Null when no plan is armed.
@@ -27,6 +28,9 @@ final class PlanStatus {
   /// Soonest first.
   final List<UpcomingReminder> upcoming;
   final bool notificationsAllowed;
+
+  /// False when reminders can arrive up to about an hour late.
+  final bool exactTimingAllowed;
 
   /// An armed "next prayer" or "today" plan with nothing left to remind.
   bool get finished => plan != null && upcoming.isEmpty;
@@ -268,6 +272,7 @@ final class PrayerActionPlanCoordinator {
       plan: plan,
       upcoming: wanted,
       notificationsAllowed: await _reminders.notificationsAllowed(),
+      exactTimingAllowed: await _reminders.exactTimingAllowed(),
     );
   }
 

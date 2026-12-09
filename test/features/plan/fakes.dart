@@ -89,6 +89,11 @@ final class FakeReminderScheduler implements ReminderScheduler {
   ReminderResponse? initialLaunchResponse;
   var permissionRequests = 0;
   var settingsOpened = 0;
+
+  /// Whether reminders can be scheduled to the minute (Android's "Alarms &
+  /// reminders" access).
+  bool exactAllowed = true;
+  var exactSettingsOpened = 0;
   final Map<int, ReminderRequest> pending = {};
   final StreamController<ReminderResponse> _responses =
       StreamController<ReminderResponse>.broadcast();
@@ -117,6 +122,12 @@ final class FakeReminderScheduler implements ReminderScheduler {
 
   @override
   Future<void> openNotificationSettings() async => settingsOpened++;
+
+  @override
+  Future<bool> exactTimingAllowed() async => exactAllowed;
+
+  @override
+  Future<void> openExactTimingSettings() async => exactSettingsOpened++;
 
   @override
   Future<bool> requestPermission() async {

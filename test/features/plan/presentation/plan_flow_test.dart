@@ -189,6 +189,43 @@ void main() {
     expect(find.byKey(const Key('next-prayer')), findsOneWidget);
   });
 
+  testWidgets('without exact timing, Today says reminders can be late and '
+      'opens the setting', (tester) async {
+    final store = InMemoryPlanStore()
+      ..plan = PrayerActionPlan(
+        rules: {Prayer.isha: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        armedAt: testNow,
+      );
+    final reminders = FakeReminderScheduler()..exactAllowed = false;
+    await pumpKhushu(
+      tester,
+      repository: InMemoryProfileRepository(profile),
+      planStore: store,
+      reminders: reminders,
+    );
+    await tester.pumpAndSettle();
+
+    // Reminders still arrive, so the next prayer stays.
+    expect(find.byKey(const Key('next-prayer')), findsOneWidget);
+    expect(find.byKey(const Key('exact-timing-off')), findsOneWidget);
+    await tester.tap(find.text('Allow exact timing'));
+    await tester.pumpAndSettle();
+    expect(reminders.exactSettingsOpened, 1);
+  });
+
+  testWidgets('with exact timing, or no plan, there is no timing note', (
+    tester,
+  ) async {
+    await pumpKhushu(
+      tester,
+      repository: InMemoryProfileRepository(profile),
+      reminders: FakeReminderScheduler()..exactAllowed = false,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('exact-timing-off')), findsNothing);
+  });
+
   testWidgets('turning the plan off cancels reminders', (tester) async {
     final store = InMemoryPlanStore()
       ..plan = PrayerActionPlan(

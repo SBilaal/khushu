@@ -355,6 +355,32 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         ),
       ],
       data: (status) => [
+        if (status.plan != null &&
+            status.notificationsAllowed &&
+            !status.exactTimingAllowed)
+          Padding(
+            key: const Key('exact-timing-off'),
+            padding: const EdgeInsets.only(top: KhushuSpacing.medium),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Reminders can arrive up to an hour late on this phone.',
+                  style: type.body.copyWith(color: colors.textSupport),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.textEmphasis,
+                    padding: EdgeInsets.zero,
+                  ),
+                  onPressed: () => ref
+                      .read(reminderSchedulerProvider)
+                      .openExactTimingSettings(),
+                  child: const Text('Allow exact timing'),
+                ),
+              ],
+            ),
+          ),
         if (status.finished)
           note(
             'This plan has no reminders left. Set it again when you are '
