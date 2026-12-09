@@ -8,6 +8,7 @@ import '../../../app/theme/khushu_typography.dart';
 import '../../../app/widgets/widgets.dart';
 import '../application/prayer_action_plan_coordinator.dart';
 import '../domain/notification_wording.dart';
+import '../domain/plan_ports.dart';
 import 'plan_providers.dart';
 
 /// A large serif value with − and + either side and a mono caption under
@@ -158,6 +159,41 @@ class FactsCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The first maker restriction on this phone that can hold or drop
+/// reminders, with the setting that lifts it (ticket 05.5). Once it is
+/// lifted, returning to the app shows the next one, if any.
+class BackgroundLimitNote extends ConsumerWidget {
+  const BackgroundLimitNote({super.key, required this.limits});
+
+  final Set<BackgroundLimit> limits;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final limit = BackgroundLimit.values.where(limits.contains).firstOrNull;
+    if (limit == null) return const SizedBox.shrink();
+    final (text, label) = switch (limit) {
+      BackgroundLimit.batterySaver => (
+        'Battery saver can hold reminders until the screen turns on.',
+        'Set battery to No restrictions',
+      ),
+      BackgroundLimit.autostartOff => (
+        'Autostart is off, so reminders can be missed once Khushu\' is '
+            'closed.',
+        'Allow Autostart',
+      ),
+    };
+    return KhushuCapabilityNote(
+      key: Key('background-limit-${limit.name}'),
+      text: text,
+      action: (
+        label: label,
+        onPressed: () =>
+            ref.read(reminderSchedulerProvider).openBackgroundSettings(limit),
       ),
     );
   }

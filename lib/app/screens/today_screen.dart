@@ -357,6 +357,8 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         ),
       ],
       data: (status) => [
+        if (status.plan != null && status.notificationsAllowed)
+          BackgroundLimitNote(limits: status.backgroundLimits),
         if (status.plan != null &&
             status.notificationsAllowed &&
             !status.exactTimingAllowed)

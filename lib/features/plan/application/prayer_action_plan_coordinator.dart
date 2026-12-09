@@ -23,6 +23,7 @@ final class PlanStatus {
     this.exactTimingAllowed = true,
     this.fullScreenAllowed = false,
     this.wording = NotificationWording.detailed,
+    this.backgroundLimits = const {},
   });
 
   /// Null when no plan is armed.
@@ -39,6 +40,9 @@ final class PlanStatus {
   final bool fullScreenAllowed;
 
   final NotificationWording wording;
+
+  /// Maker restrictions that can hold or drop reminders on this phone.
+  final Set<BackgroundLimit> backgroundLimits;
 
   /// An armed "next prayer" or "today" plan with nothing left to remind.
   bool get finished => plan != null && upcoming.isEmpty;
@@ -289,6 +293,7 @@ final class PrayerActionPlanCoordinator {
       exactTimingAllowed: await _reminders.exactTimingAllowed(),
       fullScreenAllowed: await _reminders.fullScreenAllowed(),
       wording: wording,
+      backgroundLimits: await _reminders.backgroundLimits(),
     );
   }
 

@@ -99,6 +99,8 @@ final class FakeReminderScheduler implements ReminderScheduler {
   /// Whether Android lets Khushu' show a reminder full screen.
   bool fullScreen = true;
   var fullScreenSettingsOpened = 0;
+  Set<BackgroundLimit> limits = {};
+  final backgroundSettingsOpened = <BackgroundLimit>[];
   var lockScreenReleases = 0;
   final Map<int, ReminderRequest> pending = {};
   final StreamController<ReminderResponse> _responses =
@@ -140,6 +142,13 @@ final class FakeReminderScheduler implements ReminderScheduler {
 
   @override
   Future<void> openFullScreenSettings() async => fullScreenSettingsOpened++;
+
+  @override
+  Future<Set<BackgroundLimit>> backgroundLimits() async => {...limits};
+
+  @override
+  Future<void> openBackgroundSettings(BackgroundLimit limit) async =>
+      backgroundSettingsOpened.add(limit);
 
   @override
   Future<void> releaseLockScreen() async => lockScreenReleases++;

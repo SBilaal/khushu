@@ -110,6 +110,9 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              // What this phone does to reminders, and how to change it.
+              if (plan case PlanStatus(plan: _?, :final backgroundLimits))
+                BackgroundLimitNote(limits: backgroundLimits),
               // What Focused can do on this phone, and how to change it.
               if (plan case PlanStatus(
                 plan: PrayerActionPlan(tier: InterventionTier.focused),

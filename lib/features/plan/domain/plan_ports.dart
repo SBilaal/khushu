@@ -207,4 +207,23 @@ abstract interface class ReminderScheduler {
   /// Stops showing Khushu' over the lock screen after a full-screen Arrival,
   /// so nothing else in the app is reachable without unlocking.
   Future<void> releaseLockScreen();
+
+  /// What this phone's maker does to Khushu' in the background that can hold
+  /// or drop reminders. Read live; empty where nothing is known to apply.
+  Future<Set<BackgroundLimit>> backgroundLimits();
+
+  /// Opens the setting that lifts [limit].
+  Future<void> openBackgroundSettings(BackgroundLimit limit);
+}
+
+/// A phone maker's background restriction that can hold or drop reminders,
+/// beyond Android's own. Only Xiaomi (MIUI/HyperOS) is read so far.
+enum BackgroundLimit {
+  /// Battery saver is not "No restrictions": the app is frozen once the
+  /// screen is off and its alarms are held until the screen turns on.
+  batterySaver,
+
+  /// Autostart is off: once the app's process is gone, nothing starts it to
+  /// show a reminder.
+  autostartOff,
 }

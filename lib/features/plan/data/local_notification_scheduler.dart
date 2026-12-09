@@ -46,7 +46,8 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   static const _retiredChannelId = 'gentle-reminders';
 
   /// Implemented in `MainActivity.kt`.
-  static const _lockScreen = MethodChannel('khushu/lock_screen');
+  /// `MainActivity.kt`: lock-screen Arrival and what this phone allows.
+  static const _device = MethodChannel('khushu/device');
 
   static String _darwinCategoryId(DeliveryTrigger trigger) =>
       'khushu.${trigger.name}';
@@ -195,7 +196,7 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   Future<bool> fullScreenAllowed() async {
     if (_android == null) return false;
     try {
-      return await _lockScreen.invokeMethod<bool>('canUseFullScreenIntent') ??
+      return await _device.invokeMethod<bool>('canUseFullScreenIntent') ??
           false;
     } on MissingPluginException {
       return false;
@@ -207,7 +208,7 @@ final class LocalNotificationScheduler implements ReminderScheduler {
     if (_android == null) return;
     try {
       // Native, so Xiaomi phones open their own lock-screen permissions.
-      await _lockScreen.invokeMethod<void>('openFullScreenSettings');
+      await _device.invokeMethod<void>('openFullScreenSettings');
     } on MissingPluginException {
       await _init();
       await _android?.requestFullScreenIntentPermission();
@@ -215,10 +216,36 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   }
 
   @override
+  Future<Set<BackgroundLimit>> backgroundLimits() async {
+    if (_android == null) return const {};
+    try {
+      final names =
+          await _device.invokeListMethod<String>('backgroundLimits') ??
+          const [];
+      return {
+        for (final limit in BackgroundLimit.values)
+          if (names.contains(limit.name)) limit,
+      };
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
+  @override
+  Future<void> openBackgroundSettings(BackgroundLimit limit) async {
+    if (_android == null) return;
+    try {
+      await _device.invokeMethod<void>('openBackgroundSettings', limit.name);
+    } on MissingPluginException {
+      // Not running in the app's activity (for example, in a test).
+    }
+  }
+
+  @override
   Future<void> releaseLockScreen() async {
     if (_android == null) return;
     try {
-      await _lockScreen.invokeMethod<void>('release');
+      await _device.invokeMethod<void>('release');
     } on MissingPluginException {
       // Not running in the app's activity (for example, in a test).
     }
