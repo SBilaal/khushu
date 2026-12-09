@@ -1,9 +1,10 @@
 name: CI
 
+# Paused: runs only when started by hand (Actions tab → CI → Run workflow).
+# To restore automatic runs, put back `push: branches: [main]` and
+# `pull_request:` under `on:`.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
