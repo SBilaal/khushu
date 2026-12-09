@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -26,7 +27,10 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val MIUI_OP_SHOW_WHEN_LOCKED = 10020
         const val MIUI_OP_BACKGROUND_START_ACTIVITY = 10021
+        const val FOCUSED_LAUNCH_GRACE_MS = 5_000L
     }
+
+    private var focusedLaunchAt = Long.MIN_VALUE / 2
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,8 +45,12 @@ class MainActivity : FlutterActivity() {
     override fun onStop() {
         super.onStop()
         // Screen off or app left: the next wake shows the lock screen, not
-        // Khushu'. Only a new Focused reminder shows over it again.
-        setLockScreenFlags(false)
+        // Khushu'. Only a new Focused reminder shows over it again. A stop
+        // queued by the screen going off can land just after a Focused
+        // launch; clearing then would hide the Arrival it just showed.
+        if (SystemClock.elapsedRealtime() - focusedLaunchAt > FOCUSED_LAUNCH_GRACE_MS) {
+            setLockScreenFlags(false)
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -139,7 +147,9 @@ class MainActivity : FlutterActivity() {
         } catch (e: JSONException) {
             false
         }
-        if (focused) setLockScreenFlags(true)
+        if (!focused) return
+        focusedLaunchAt = SystemClock.elapsedRealtime()
+        setLockScreenFlags(true)
     }
 
     private fun releaseLockScreen() {
