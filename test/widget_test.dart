@@ -75,8 +75,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(citySearchHeadline), findsOneWidget);
     expect(find.text('1 / 3'), findsOneWidget);
-    // Step 1 shows the wordmark, as in 5f; system back still leaves.
-    await tester.binding.handlePopRoute();
+    // Step 1 has a back arrow to the welcome (unlike 5f's wordmark).
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOneWidget);
   });

@@ -64,7 +64,6 @@ class _CitySearchScreenState extends ConsumerState<CitySearchScreen> {
     return Scaffold(
       body: KhushuSetupFrame(
         step: onboarding ? 1 : null,
-        showWordmark: onboarding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
