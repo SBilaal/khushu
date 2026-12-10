@@ -3,6 +3,7 @@ package com.example.khushu
 import android.app.AppOpsManager
 import android.app.KeyguardManager
 import android.app.NotificationManager
+import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -20,7 +21,8 @@ import org.json.JSONObject
 
 /**
  * The `khushu/device` channel: what this phone allows for reminders (full
- * screen, maker background limits) and the settings that change it.
+ * screen, maker background limits), the settings that change it, and
+ * Strict Arrival's Device Admin and locks (`StrictLocks`).
  *
  * Focused Arrival: a Focused reminder's full-screen intent opens Arrival over
  * the lock screen. Only that launch shows over the lock screen; leaving
@@ -77,9 +79,56 @@ class MainActivity : FlutterActivity() {
                         releaseLockScreen()
                         result.success(null)
                     }
+                    // Strict Arrival (ticket 07).
+                    "deviceAdminActive" -> result.success(deviceAdminActive())
+                    "requestDeviceAdmin" -> {
+                        requestDeviceAdmin()
+                        result.success(null)
+                    }
+                    "removeDeviceAdmin" -> {
+                        policy().removeActiveAdmin(KhushuDeviceAdminReceiver.component(this))
+                        result.success(null)
+                    }
+                    "scheduleStrictLocks" -> {
+                        val locks = (call.arguments as List<*>).associate {
+                            val lock = it as Map<*, *>
+                            (lock["id"] as Number).toInt() to (lock["atMillis"] as Number).toLong()
+                        }
+                        StrictLocks.replaceAll(this, locks)
+                        result.success(null)
+                    }
+                    "takeStrictLockAttempts" -> result.success(StrictLocks.takeAttempts(this))
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun policy() = getSystemService(DevicePolicyManager::class.java)
+
+    private fun deviceAdminActive() =
+        policy().isAdminActive(KhushuDeviceAdminReceiver.component(this))
+
+    /**
+     * Opens Android's own screen where the user turns Khushu' on as a Device
+     * Admin. The app cannot turn itself on; returning to it re-reads the
+     * state.
+     */
+    private fun requestDeviceAdmin() {
+        startFirst(
+            listOf(
+                Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(
+                        DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                        KhushuDeviceAdminReceiver.component(this),
+                    )
+                    .putExtra(
+                        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        "Khushu' uses this only to lock the screen at the prayer " +
+                            "times you arm Strict Arrival for. It never sees your " +
+                            "PIN, pattern or fingerprint.",
+                    ),
+            ),
+        )
     }
 
     /**

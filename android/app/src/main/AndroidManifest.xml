@@ -47,6 +47,30 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- Strict Arrival (ticket 07). The Device Admin holds only the
+             force-lock policy; BIND_DEVICE_ADMIN means only the system can
+             reach it. Never rename the receiver: Android disables an admin
+             whose name changes in an update. -->
+        <receiver
+            android:name=".KhushuDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/khushu_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+        <!-- Started by Khushu's own exact alarms when a lock is due. -->
+        <receiver android:exported="false" android:name=".StrictLockReceiver" />
+        <!-- Sets the locks again after a reboot or app update. -->
+        <receiver android:exported="false" android:name=".StrictLockBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
