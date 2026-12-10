@@ -62,6 +62,7 @@ Widget khushuTestApp({
   CityDirectory? directory,
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
+  FakeStrictLock? strictLock,
   AppearanceRepository? appearance,
   NotificationWordingRepository? wording,
   DateTime? now,
@@ -83,6 +84,7 @@ Widget khushuTestApp({
       reminderSchedulerProvider.overrideWithValue(
         reminders ?? FakeReminderScheduler(),
       ),
+      strictLockProvider.overrideWithValue(strictLock ?? FakeStrictLock()),
       appearanceRepositoryProvider.overrideWithValue(
         appearance ?? InMemoryAppearanceRepository(),
       ),
@@ -100,6 +102,7 @@ Future<void> pumpKhushu(
   PrayerTimesProfileRepository? repository,
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
+  FakeStrictLock? strictLock,
   AppearanceRepository? appearance,
   NotificationWordingRepository? wording,
   DateTime? now,
@@ -111,6 +114,7 @@ Future<void> pumpKhushu(
       repository: repository,
       planStore: planStore,
       reminders: reminders,
+      strictLock: strictLock,
       appearance: appearance,
       wording: wording,
       now: now,

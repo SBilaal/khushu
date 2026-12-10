@@ -107,14 +107,18 @@ enum ArmingPeriod {
   final String label;
 }
 
-/// How strongly the app intervenes. Strict comes in later work.
+/// How strongly the app intervenes.
 enum InterventionTier {
   /// A standard notification.
   gentle('Gentle'),
 
   /// Android: the arrival takes over the screen where allowed, else a
   /// high-priority notification. iPhone: a standard notification.
-  focused('Focused');
+  focused('Focused'),
+
+  /// Android only: Focused, and the phone locks at the action time through
+  /// Device Admin. Arms only while every `StrictRequirement` is met.
+  strict('Strict');
 
   const InterventionTier(this.label);
 

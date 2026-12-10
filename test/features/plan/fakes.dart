@@ -202,3 +202,12 @@ final class InMemoryNotificationWordingRepository
   @override
   Future<void> save(NotificationWording wording) async => saved = wording;
 }
+
+/// Stands in for Android's Device Admin lock.
+final class FakeStrictLock implements StrictLock {
+  /// Whether the user has turned Khushu' on as a Device Admin.
+  bool adminActive = true;
+
+  @override
+  Future<bool> deviceAdminActive() async => adminActive;
+}

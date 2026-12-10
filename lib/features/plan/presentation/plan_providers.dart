@@ -23,6 +23,10 @@ final reminderSchedulerProvider = Provider<ReminderScheduler>(
   (ref) => throw StateError('reminderSchedulerProvider must be overridden.'),
 );
 
+final strictLockProvider = Provider<StrictLock>(
+  (ref) => throw StateError('strictLockProvider must be overridden.'),
+);
+
 final notificationWordingRepositoryProvider =
     Provider<NotificationWordingRepository>(
       (ref) => throw StateError(
@@ -36,6 +40,7 @@ final planCoordinatorProvider = Provider<PrayerActionPlanCoordinator>(
     plans: ref.watch(actionPlanRepositoryProvider),
     occurrences: ref.watch(occurrenceStoreProvider),
     reminders: ref.watch(reminderSchedulerProvider),
+    strictLock: ref.watch(strictLockProvider),
     wording: ref.watch(notificationWordingRepositoryProvider),
     planner: OccurrencePlanner(
       calculator: ref.watch(calculatorProvider),

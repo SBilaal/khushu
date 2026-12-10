@@ -37,6 +37,7 @@ void main() {
   late InMemoryProfileRepository profiles;
   late InMemoryPlanStore store;
   late FakeReminderScheduler reminders;
+  late FakeStrictLock strict;
   late InMemoryNotificationWordingRepository wording;
   late DateTime now;
   late PrayerActionPlanCoordinator coordinator;
@@ -46,6 +47,7 @@ void main() {
     profiles = InMemoryProfileRepository(londonProfile());
     store = InMemoryPlanStore();
     reminders = FakeReminderScheduler();
+    strict = FakeStrictLock();
     wording = InMemoryNotificationWordingRepository();
     now = testNow; // 09:00 London time, Sunday 15 November 2026.
     ids = 0;
@@ -54,6 +56,7 @@ void main() {
       plans: store,
       occurrences: store,
       reminders: reminders,
+      strictLock: strict,
       wording: wording,
       planner: OccurrencePlanner(calculator: calculator, zones: zones),
       zones: zones,
@@ -723,6 +726,7 @@ void main() {
           plans: store,
           occurrences: store,
           reminders: reminders,
+          strictLock: strict,
           wording: wording,
           planner: OccurrencePlanner(calculator: calculator, zones: zones),
           zones: zones,
@@ -757,6 +761,7 @@ void main() {
         plans: store,
         occurrences: store,
         reminders: reminders,
+        strictLock: strict,
         wording: wording,
         planner: OccurrencePlanner(calculator: calculator, zones: zones),
         zones: zones,
@@ -951,6 +956,54 @@ void main() {
       reminders.fullScreen = true;
       status = await coordinator.rebuild();
       expect(status.fullScreenAllowed, isTrue);
+    });
+  });
+
+  group('Strict Arrival', () {
+    Future<PlanStatus> armStrict() => coordinator.arm(
+      rules: {Prayer.dhuhr: const OffsetRule(0)},
+      arming: ArmingPeriod.recurring,
+      completionDelayMinutes: 15,
+      tier: InterventionTier.strict,
+    );
+
+    test('Strict arms only when notifications, exact alarms and Device '
+        'Admin are all on, and never asks or saves on the way', () async {
+      reminders
+        ..allowed = false
+        ..exactAllowed = false;
+      strict.adminActive = false;
+
+      await expectLater(
+        armStrict(),
+        throwsA(
+          isA<StrictNotReady>().having((e) => e.missing, 'missing', {
+            StrictRequirement.notifications,
+            StrictRequirement.exactAlarms,
+            StrictRequirement.deviceAdmin,
+          }),
+        ),
+      );
+      expect(store.plan, isNull);
+      expect(reminders.pending, isEmpty);
+      expect(reminders.permissionRequests, 0);
+
+      reminders
+        ..allowed = true
+        ..exactAllowed = true;
+      await expectLater(
+        armStrict(),
+        throwsA(
+          isA<StrictNotReady>().having((e) => e.missing, 'missing', {
+            StrictRequirement.deviceAdmin,
+          }),
+        ),
+      );
+
+      strict.adminActive = true;
+      final status = await armStrict();
+      expect(status.plan!.tier, InterventionTier.strict);
+      expect(reminders.pending, isNotEmpty);
     });
   });
 }

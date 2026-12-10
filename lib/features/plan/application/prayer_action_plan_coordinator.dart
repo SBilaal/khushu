@@ -58,6 +58,7 @@ final class PrayerActionPlanCoordinator {
     required ActionPlanRepository plans,
     required OccurrenceStore occurrences,
     required ReminderScheduler reminders,
+    required StrictLock strictLock,
     required NotificationWordingRepository wording,
     required OccurrencePlanner planner,
     required ZoneConverter zones,
@@ -67,6 +68,7 @@ final class PrayerActionPlanCoordinator {
        _plans = plans,
        _occurrences = occurrences,
        _reminders = reminders,
+       _strictLock = strictLock,
        _wordingRepository = wording,
        _planner = planner,
        _zones = zones,
@@ -82,6 +84,7 @@ final class PrayerActionPlanCoordinator {
   final ActionPlanRepository _plans;
   final OccurrenceStore _occurrences;
   final ReminderScheduler _reminders;
+  final StrictLock _strictLock;
   final NotificationWordingRepository _wordingRepository;
   final OccurrencePlanner _planner;
   final ZoneConverter _zones;
@@ -103,12 +106,20 @@ final class PrayerActionPlanCoordinator {
 
   /// Arms a plan with [rules], replacing any current one, and schedules its
   /// reminders. Asks for notification permission if needed.
+  ///
+  /// Strict is fail-closed: unless every [StrictRequirement] is met right
+  /// now, it throws [StrictNotReady] before saving, scheduling or asking
+  /// anything, so the current plan stays exactly as it was.
   Future<PlanStatus> arm({
     required Map<Prayer, PrayerCustomRule> rules,
     required ArmingPeriod arming,
     required int completionDelayMinutes,
     InterventionTier tier = InterventionTier.gentle,
   }) => _serially(() async {
+    if (tier == InterventionTier.strict) {
+      final missing = await missingStrictRequirements();
+      if (missing.isNotEmpty) throw StrictNotReady(missing);
+    }
     final previous = await _plans.loadPlan();
     await _plans.savePlan(
       PrayerActionPlan(
@@ -125,6 +136,14 @@ final class PrayerActionPlanCoordinator {
     }
     return _rebuild();
   });
+
+  /// The Strict requirements this phone does not meet right now.
+  Future<Set<StrictRequirement>> missingStrictRequirements() async => {
+    if (!await _reminders.notificationsAllowed())
+      StrictRequirement.notifications,
+    if (!await _reminders.exactTimingAllowed()) StrictRequirement.exactAlarms,
+    if (!await _strictLock.deviceAdminActive()) StrictRequirement.deviceAdmin,
+  };
 
   /// Turns the plan off and cancels its reminders.
   Future<PlanStatus> disarm() => _serially(() async {

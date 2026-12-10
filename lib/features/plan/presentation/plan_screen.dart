@@ -93,6 +93,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               ? 'A standard notification on iPhone. No full-screen takeover.'
               : 'Full screen where allowed, else a high-priority '
                     'notification.',
+        InterventionTier.strict =>
+          iPhone
+              ? 'Needs Android Device Admin.'
+              : 'Android only · locks the device at arrival.',
       };
 
   Future<void> _turnOff() =>
@@ -225,7 +229,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   const KhushuEyebrow('Arrival'),
                   const SizedBox(height: KhushuSpacing.small),
                   const Divider(height: 1),
-                  for (final tier in InterventionTier.values)
+                  // Strict is listed below, disabled until its arming
+                  // flow exists.
+                  for (final tier in [
+                    InterventionTier.gentle,
+                    InterventionTier.focused,
+                  ])
                     _ArrivalOption(
                       title: tier.label,
                       support: _tierSupport(tier, iPhone: iPhone),
