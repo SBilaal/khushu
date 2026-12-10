@@ -177,6 +177,11 @@ abstract interface class ReminderScheduler {
 
   Future<void> schedule(ReminderRequest request);
 
+  /// Makes sure the OS holds each of [requests], scheduling only those it
+  /// is missing or holds in a different form. The app calls it on every
+  /// start and resume, so it must stay cheap when nothing has changed.
+  Future<void> scheduleAll(List<ReminderRequest> requests);
+
   Future<void> cancel(int id);
 
   /// Whether the user currently allows this app's notifications.

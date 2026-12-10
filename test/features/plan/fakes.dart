@@ -122,6 +122,33 @@ final class FakeReminderScheduler implements ReminderScheduler {
   Future<void> schedule(ReminderRequest request) async =>
       pending[request.id] = request;
 
+  /// Requests actually handed to the OS by [scheduleAll], to check it
+  /// skips what is already held unchanged.
+  var issued = 0;
+
+  /// When set, [scheduleAll] waits for it, keeping the plan status loading.
+  Completer<void>? hold;
+
+  @override
+  Future<void> scheduleAll(List<ReminderRequest> requests) async {
+    await hold?.future;
+    for (final request in requests) {
+      if (_same(pending[request.id], request)) continue;
+      issued++;
+      pending[request.id] = request;
+    }
+  }
+
+  static bool _same(ReminderRequest? a, ReminderRequest b) =>
+      a != null &&
+      a.at == b.at &&
+      a.title == b.title &&
+      a.body == b.body &&
+      a.presentation == b.presentation &&
+      a.payload.encode() == b.payload.encode() &&
+      a.actions.length == b.actions.length &&
+      a.actions.indexed.every((e) => b.actions[e.$1] == e.$2);
+
   @override
   Future<void> cancel(int id) async => pending.remove(id);
 

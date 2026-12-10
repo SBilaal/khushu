@@ -278,6 +278,9 @@ class _ScheduleState extends ConsumerState<_Schedule> {
             entry: entryFor(prayer),
             arrived: !schedule[prayer.time].isAfter(now),
             remindedLater: remindedLaterToday(prayer),
+            // Until the plan and history load, a begun prayer's state is
+            // unknown, not "No reminder".
+            known: history != null && status != null,
           ),
         if (earlierOpen.isNotEmpty) ...[
           const SizedBox(height: KhushuSpacing.sectionGap),
@@ -312,6 +315,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
     required HabitOccurrenceEntry? entry,
     required bool arrived,
     required bool remindedLater,
+    required bool known,
   }) {
     final row = switch (entry) {
       final entry? => KhushuPrayerRow(
@@ -320,8 +324,8 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         status: _markFor(entry.status),
         onTap: entry.canRespond ? () => _openArrival(entry.snapshot) : null,
       ),
-      // Not yet begun, or a reminder is still to come.
-      null when !arrived || remindedLater => KhushuPrayerRow(
+      // Not yet begun, a reminder is still to come, or still loading.
+      null when !arrived || remindedLater || !known => KhushuPrayerRow(
         name: prayer.label,
         time: time,
       ),

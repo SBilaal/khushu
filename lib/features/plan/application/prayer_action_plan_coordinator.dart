@@ -258,13 +258,12 @@ final class PrayerActionPlanCoordinator {
     for (final delivery in stale) {
       await _reminders.cancel(delivery.id);
     }
-    // Scheduling an existing id replaces it, so re-issuing everything also
-    // restores reminders the OS dropped.
-    for (final item in wanted) {
-      await _reminders.schedule(
+    // Re-issues any reminder the OS no longer holds, so dropped ones are
+    // restored; unchanged ones are left alone.
+    await _reminders.scheduleAll([
+      for (final item in wanted)
         _request(item.delivery, item.occurrence, plan, wording),
-      );
-    }
+    ]);
 
     final keptIds = {for (final s in keepSnapshots) s.id};
     await _occurrences.apply(

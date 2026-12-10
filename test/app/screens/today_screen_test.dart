@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/app/screens/today_screen.dart';
@@ -90,6 +92,28 @@ void main() {
       expect(find.byKey(Key('rhythm-${prayer.name}')), findsOneWidget);
     }
     expect(find.text('Sunrise'), findsNothing);
+  });
+
+  testWidgets('a begun prayer does not say No reminder while the plan loads', (
+    tester,
+  ) async {
+    final reminders = FakeReminderScheduler()..hold = Completer<void>();
+    await pumpKhushu(
+      tester,
+      repository: InMemoryProfileRepository(profile),
+      reminders: reminders,
+      now: times[DailyTime.dhuhr].add(const Duration(hours: 1)),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.byKey(const Key('rhythm-fajr')), findsOneWidget);
+    expect(inRow(Prayer.fajr, 'No reminder'), findsNothing);
+
+    reminders.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(inRow(Prayer.fajr, 'No reminder'), findsOneWidget);
   });
 
   testWidgets('rows say Later until a prayer begins, and the card names the '

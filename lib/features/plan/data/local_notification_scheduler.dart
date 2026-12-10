@@ -128,6 +128,59 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   @override
   Future<void> schedule(ReminderRequest request) async {
     await _init();
+    await _issue(
+      request,
+      exact: await exactTimingAllowed(),
+      fullScreen: await fullScreenAllowed(),
+    );
+  }
+
+  /// What this process last handed the OS for each id, as [_signature].
+  /// Alarms are only dropped when the process dies (force stop, update), so
+  /// a new process starts empty and re-issues everything once; after that,
+  /// only new, changed or no-longer-pending reminders are sent. Each send
+  /// costs about 25 ms on a mid-range Android phone, which made every
+  /// resume wait over half a second for 30 reminders.
+  final _issued = <int, String>{};
+
+  @override
+  Future<void> scheduleAll(List<ReminderRequest> requests) async {
+    if (requests.isEmpty) return;
+    await _init();
+    final pendingIds = {
+      for (final p in await _plugin.pendingNotificationRequests()) p.id,
+    };
+    final exact = await exactTimingAllowed();
+    final fullScreen = await fullScreenAllowed();
+    for (final request in requests) {
+      if (pendingIds.contains(request.id) &&
+          _issued[request.id] == _signature(request, exact, fullScreen)) {
+        continue;
+      }
+      await _issue(request, exact: exact, fullScreen: fullScreen);
+    }
+  }
+
+  static String _signature(
+    ReminderRequest request,
+    bool exact,
+    bool fullScreen,
+  ) => [
+    request.at.toUtc().microsecondsSinceEpoch,
+    request.title,
+    request.body,
+    request.presentation.name,
+    request.payload.encode(),
+    for (final action in request.actions) action.id,
+    exact,
+    fullScreen,
+  ].join('\u0000');
+
+  Future<void> _issue(
+    ReminderRequest request, {
+    required bool exact,
+    required bool fullScreen,
+  }) async {
     final scheduledDate = tz.TZDateTime.from(request.at, tz.UTC);
     if (!scheduledDate.isAfter(tz.TZDateTime.now(tz.UTC))) return;
     await _plugin.zonedSchedule(
@@ -137,7 +190,7 @@ final class LocalNotificationScheduler implements ReminderScheduler {
       scheduledDate: scheduledDate,
       payload: request.payload.encode(),
       notificationDetails: NotificationDetails(
-        android: await _androidDetails(request),
+        android: await _androidDetails(request, fullScreen: fullScreen),
         iOS: DarwinNotificationDetails(
           // Discreet reminders carry no actions, so no action category.
           categoryIdentifier: request.actions.isEmpty
@@ -147,18 +200,20 @@ final class LocalNotificationScheduler implements ReminderScheduler {
           // ordinary notification (the plan screen says so).
         ),
       ),
-      androidScheduleMode: await exactTimingAllowed()
+      androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
     );
+    _issued[request.id] = _signature(request, exact, fullScreen);
   }
 
   /// A Focused arrival uses the full-screen intent when Android allows it;
   /// otherwise, like other Focused reminders, a high-priority notification
   /// (Today and the plan say so). Gentle is a standard notification.
   Future<AndroidNotificationDetails> _androidDetails(
-    ReminderRequest request,
-  ) async {
+    ReminderRequest request, {
+    required bool fullScreen,
+  }) async {
     final presentation = request.presentation;
     final takeover = presentation == ReminderPresentation.takeover;
     final channel = presentation == ReminderPresentation.standard
@@ -177,7 +232,7 @@ final class LocalNotificationScheduler implements ReminderScheduler {
       category: takeover
           ? AndroidNotificationCategory.alarm
           : AndroidNotificationCategory.reminder,
-      fullScreenIntent: takeover && await fullScreenAllowed(),
+      fullScreenIntent: takeover && fullScreen,
       actions: [
         for (final action in request.actions)
           AndroidNotificationAction(
@@ -254,6 +309,7 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   @override
   Future<void> cancel(int id) async {
     await _init();
+    _issued.remove(id);
     await _plugin.cancel(id: id);
   }
 
