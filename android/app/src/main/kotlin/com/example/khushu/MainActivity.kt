@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
@@ -18,6 +19,9 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
+ * The `khushu/device` channel: what this phone allows for reminders (full
+ * screen, maker background limits) and the settings that change it.
+ *
  * Focused Arrival: a Focused reminder's full-screen intent opens Arrival over
  * the lock screen. Only that launch shows over the lock screen; leaving
  * Arrival calls `release`, which stops showing over it and, if the phone is
@@ -27,6 +31,7 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val MIUI_OP_SHOW_WHEN_LOCKED = 10020
         const val MIUI_OP_BACKGROUND_START_ACTIVITY = 10021
+        const val MIUI_OP_AUTO_START = 10008
         const val FOCUSED_LAUNCH_GRACE_MS = 5_000L
     }
 
@@ -55,10 +60,15 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "khushu/lock_screen")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "khushu/device")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "canUseFullScreenIntent" -> result.success(canUseFullScreenIntent())
+                    "backgroundLimits" -> result.success(backgroundLimits())
+                    "openBackgroundSettings" -> {
+                        openBackgroundSettings(call.arguments as? String)
+                        result.success(null)
+                    }
                     "openFullScreenSettings" -> {
                         openFullScreenSettings()
                         result.success(null)
@@ -106,8 +116,53 @@ class MainActivity : FlutterActivity() {
                 Uri.parse("package:$packageName"),
             )
         }
-        val first = if (isXiaomi()) listOf(miui, android) else listOf(android)
-        for (intent in first) {
+        startFirst(if (isXiaomi()) listOf(miui, android) else listOf(android))
+    }
+
+    /**
+     * Xiaomi restrictions that hold or drop reminders (ticket 05.5): battery
+     * saver other than "No restrictions" freezes the app with the screen off
+     * and holds its alarms; Autostart off stops a dead process being started
+     * for one. Names match Dart's `BackgroundLimit`.
+     */
+    private fun backgroundLimits(): List<String> {
+        if (!isXiaomi()) return emptyList()
+        val power = getSystemService(PowerManager::class.java)
+        return buildList {
+            if (!power.isIgnoringBatteryOptimizations(packageName)) add("batterySaver")
+            if (!miuiOpAllowed(MIUI_OP_AUTO_START)) add("autostartOff")
+        }
+    }
+
+    private fun openBackgroundSettings(limit: String?) {
+        val xiaomi = when (limit) {
+            "batterySaver" -> Intent()
+                .setClassName(
+                    "com.miui.powerkeeper",
+                    "com.miui.powerkeeper.ui.HiddenAppsConfigActivity",
+                )
+                .putExtra("package_name", packageName)
+                .putExtra("package_label", applicationInfo.loadLabel(packageManager))
+            "autostartOff" -> Intent()
+                .setClassName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                )
+            else -> null
+        }
+        startFirst(
+            listOfNotNull(
+                xiaomi,
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName"),
+                ),
+            ),
+        )
+    }
+
+    private fun startFirst(intents: List<Intent>) {
+        for (intent in intents) {
             try {
                 startActivity(intent)
                 return

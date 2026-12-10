@@ -902,6 +902,43 @@ void main() {
       );
     });
 
+    test('a rebuild with nothing changed hands the OS nothing new', () async {
+      await coordinator.arm(
+        rules: {
+          Prayer.dhuhr: const OffsetRule(0),
+          Prayer.asr: const OffsetRule(0),
+        },
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+      );
+      expect(reminders.issued, greaterThan(0));
+      final held = {...reminders.pending.keys};
+
+      reminders.issued = 0;
+      await coordinator.rebuild();
+      expect(reminders.issued, 0);
+      expect(reminders.pending.keys.toSet(), held);
+
+      // A reminder the OS dropped is issued again.
+      reminders.pending.remove(held.first);
+      await coordinator.rebuild();
+      expect(reminders.issued, 1);
+      expect(reminders.pending.keys.toSet(), held);
+    });
+
+    test('the plan status reads background limits live', () async {
+      reminders.limits = {BackgroundLimit.batterySaver};
+      var status = await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+      );
+      expect(status.backgroundLimits, {BackgroundLimit.batterySaver});
+      reminders.limits = {};
+      status = await coordinator.rebuild();
+      expect(status.backgroundLimits, isEmpty);
+    });
+
     test('the plan status reads full-screen access live', () async {
       reminders.fullScreen = false;
       var status = await coordinator.arm(

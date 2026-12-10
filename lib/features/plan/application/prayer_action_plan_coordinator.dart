@@ -23,6 +23,7 @@ final class PlanStatus {
     this.exactTimingAllowed = true,
     this.fullScreenAllowed = false,
     this.wording = NotificationWording.detailed,
+    this.backgroundLimits = const {},
   });
 
   /// Null when no plan is armed.
@@ -39,6 +40,9 @@ final class PlanStatus {
   final bool fullScreenAllowed;
 
   final NotificationWording wording;
+
+  /// Maker restrictions that can hold or drop reminders on this phone.
+  final Set<BackgroundLimit> backgroundLimits;
 
   /// An armed "next prayer" or "today" plan with nothing left to remind.
   bool get finished => plan != null && upcoming.isEmpty;
@@ -254,13 +258,12 @@ final class PrayerActionPlanCoordinator {
     for (final delivery in stale) {
       await _reminders.cancel(delivery.id);
     }
-    // Scheduling an existing id replaces it, so re-issuing everything also
-    // restores reminders the OS dropped.
-    for (final item in wanted) {
-      await _reminders.schedule(
+    // Re-issues any reminder the OS no longer holds, so dropped ones are
+    // restored; unchanged ones are left alone.
+    await _reminders.scheduleAll([
+      for (final item in wanted)
         _request(item.delivery, item.occurrence, plan, wording),
-      );
-    }
+    ]);
 
     final keptIds = {for (final s in keepSnapshots) s.id};
     await _occurrences.apply(
@@ -289,6 +292,7 @@ final class PrayerActionPlanCoordinator {
       exactTimingAllowed: await _reminders.exactTimingAllowed(),
       fullScreenAllowed: await _reminders.fullScreenAllowed(),
       wording: wording,
+      backgroundLimits: await _reminders.backgroundLimits(),
     );
   }
 
