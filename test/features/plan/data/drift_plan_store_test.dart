@@ -95,6 +95,32 @@ void main() {
     expect(file.readAsStringSync(encoding: latin1), isNot(contains('Isha')));
   });
 
+  test('a disarmed Strict plan survives reopening, and so does what was '
+      'missing', () async {
+    final strict =
+        PrayerActionPlan(
+          rules: plan.rules,
+          arming: plan.arming,
+          armedAt: plan.armedAt,
+          tier: InterventionTier.strict,
+        ).disarmStrict(
+          StrictDisarm(
+            at: DateTime.utc(2026, 11, 15, 9, 30),
+            missing: {
+              StrictRequirement.exactAlarms,
+              StrictRequirement.deviceAdmin,
+            },
+          ),
+        );
+    final first = open();
+    await DriftPlanStore(first).savePlan(strict);
+    await first.close();
+
+    final second = open();
+    addTearDown(second.close);
+    expect(await DriftPlanStore(second).loadPlan(), strict);
+  });
+
   test('removing a plan and its work', () async {
     final db = open();
     addTearDown(db.close);

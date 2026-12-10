@@ -161,7 +161,7 @@ final class PrayerActionPlanCoordinator {
 
   Future<PlanStatus> _rebuild() async {
     final now = _now;
-    final plan = await _plans.loadPlan();
+    final plan = await _disarmStrictIfUnready(await _plans.loadPlan(), now);
     final profile = await _profiles.load();
     final snapshots = await _occurrences.snapshots();
     final deliveries = await _occurrences.deliveries();
@@ -313,6 +313,25 @@ final class PrayerActionPlanCoordinator {
       wording: wording,
       backgroundLimits: await _reminders.backgroundLimits(),
     );
+  }
+
+  /// Fail-closed: an armed Strict plan that has lost a requirement is
+  /// disarmed and saved that way, recording when and what was missing. It
+  /// never re-arms by itself.
+  Future<PrayerActionPlan?> _disarmStrictIfUnready(
+    PrayerActionPlan? plan,
+    DateTime now,
+  ) async {
+    if (plan == null ||
+        plan.tier != InterventionTier.strict ||
+        plan.strictDisarm != null) {
+      return plan;
+    }
+    final missing = await missingStrictRequirements();
+    if (missing.isEmpty) return plan;
+    final disarmed = plan.disarmStrict(StrictDisarm(at: now, missing: missing));
+    await _plans.savePlan(disarmed);
+    return disarmed;
   }
 
   /// Dispatches an arrival action from a notification or arrival screen.
@@ -771,11 +790,14 @@ final class PrayerActionPlanCoordinator {
       title: title,
       body: body,
       actions: discreet ? const [] : delivery.trigger.actions,
+      // Strict arrives as Focused does, armed or disarmed; arming only
+      // adds the lock.
       presentation: switch (plan?.tier) {
-        InterventionTier.focused
+        InterventionTier.focused || InterventionTier.strict
             when delivery.trigger == DeliveryTrigger.arrival && !discreet =>
           ReminderPresentation.takeover,
-        InterventionTier.focused => ReminderPresentation.priority,
+        InterventionTier.focused ||
+        InterventionTier.strict => ReminderPresentation.priority,
         _ => ReminderPresentation.standard,
       },
     );

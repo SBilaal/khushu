@@ -117,12 +117,65 @@ enum InterventionTier {
   focused('Focused'),
 
   /// Android only: Focused, and the phone locks at the action time through
-  /// Device Admin. Arms only while every `StrictRequirement` is met.
+  /// Device Admin. Arms only while every [StrictRequirement] is met.
   strict('Strict');
 
   const InterventionTier(this.label);
 
   final String label;
+}
+
+/// What Strict Arrival needs from the phone, all at once. Each is read live,
+/// because the user can turn any of them off in system settings at any time.
+enum StrictRequirement {
+  /// A visible way to respond while the phone is locked.
+  notifications,
+
+  /// So the lock happens at the chosen minute, never approximately.
+  exactAlarms,
+
+  /// The permission that lets Khushu' lock the screen, and nothing more.
+  deviceAdmin,
+}
+
+/// Strict Arrival stopped locking at [at] because [missing] were off. The
+/// plan still asks for Strict; its reminders arrive as Focused until the
+/// user arms Strict again.
+@immutable
+final class StrictDisarm {
+  StrictDisarm({required this.at, required Set<StrictRequirement> missing})
+    : missing = Set.unmodifiable(missing) {
+    if (!at.isUtc) throw ArgumentError.value(at, 'at', 'must be UTC');
+  }
+
+  factory StrictDisarm.fromJson(Map<String, Object?> json) => StrictDisarm(
+    at: DateTime.parse(json['at'] as String),
+    missing: {
+      for (final name in json['missing'] as List)
+        StrictRequirement.values.byName(name as String),
+    },
+  );
+
+  final DateTime at;
+  final Set<StrictRequirement> missing;
+
+  Map<String, Object?> toJson() => {
+    'at': at.toIso8601String(),
+    'missing': [
+      for (final r in StrictRequirement.values)
+        if (missing.contains(r)) r.name,
+    ],
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is StrictDisarm &&
+      other.at == at &&
+      other.missing.length == missing.length &&
+      other.missing.containsAll(missing);
+
+  @override
+  int get hashCode => Object.hash(at, Object.hashAllUnordered(missing));
 }
 
 /// The single active plan on this device: which prayers to act on, when,
@@ -136,6 +189,7 @@ final class PrayerActionPlan {
     this.tier = InterventionTier.gentle,
     this.completionDelayMinutes = defaultCompletionDelayMinutes,
     this.revision = 1,
+    this.strictDisarm,
   }) : rules = Map.unmodifiable(rules) {
     if (rules.isEmpty) {
       throw ArgumentError.value(rules, 'rules', 'select at least one prayer');
@@ -169,6 +223,12 @@ final class PrayerActionPlan {
       tier: InterventionTier.values.byName(json['tier'] as String),
       completionDelayMinutes: json['completionDelayMinutes'] as int,
       revision: json['revision'] as int,
+      strictDisarm: switch (json['strictDisarm']) {
+        final Map<Object?, Object?> disarm => StrictDisarm.fromJson(
+          disarm.cast<String, Object?>(),
+        ),
+        _ => null,
+      },
     );
   }
 
@@ -194,6 +254,21 @@ final class PrayerActionPlan {
   /// an identifier with the current one.
   final int revision;
 
+  /// Set when a Strict plan lost a requirement after arming. Cleared only
+  /// by arming again.
+  final StrictDisarm? strictDisarm;
+
+  /// This plan with Strict disarmed; everything else unchanged.
+  PrayerActionPlan disarmStrict(StrictDisarm disarm) => PrayerActionPlan(
+    rules: rules,
+    arming: arming,
+    armedAt: armedAt,
+    tier: tier,
+    completionDelayMinutes: completionDelayMinutes,
+    revision: revision,
+    strictDisarm: disarm,
+  );
+
   Iterable<Prayer> get selected =>
       Prayer.values.where((prayer) => rules.containsKey(prayer));
 
@@ -207,6 +282,7 @@ final class PrayerActionPlan {
     'tier': tier.name,
     'completionDelayMinutes': completionDelayMinutes,
     'revision': revision,
+    if (strictDisarm case final disarm?) 'strictDisarm': disarm.toJson(),
   };
 
   @override
@@ -217,6 +293,7 @@ final class PrayerActionPlan {
       other.tier == tier &&
       other.completionDelayMinutes == completionDelayMinutes &&
       other.revision == revision &&
+      other.strictDisarm == strictDisarm &&
       other.rules.length == rules.length &&
       rules.entries.every((e) => other.rules[e.key] == e.value);
 
@@ -227,6 +304,7 @@ final class PrayerActionPlan {
     tier,
     completionDelayMinutes,
     revision,
+    strictDisarm,
     Object.hashAll(selected.map((p) => rules[p])),
   );
 }

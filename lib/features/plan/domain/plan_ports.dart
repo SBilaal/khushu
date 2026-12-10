@@ -233,19 +233,6 @@ enum BackgroundLimit {
   autostartOff,
 }
 
-/// What Strict Arrival needs from the phone, all at once. Each is read live,
-/// because the user can turn any of them off in system settings at any time.
-enum StrictRequirement {
-  /// A visible way to respond while the phone is locked.
-  notifications,
-
-  /// So the lock happens at the chosen minute, never approximately.
-  exactAlarms,
-
-  /// The permission that lets Khushu' lock the screen, and nothing more.
-  deviceAdmin,
-}
-
 /// Strict was asked for while some requirements are [missing]. Nothing was
 /// saved or scheduled.
 final class StrictNotReady implements Exception {

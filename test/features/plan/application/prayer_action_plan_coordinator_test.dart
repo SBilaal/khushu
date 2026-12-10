@@ -1005,5 +1005,42 @@ void main() {
       expect(status.plan!.tier, InterventionTier.strict);
       expect(reminders.pending, isNotEmpty);
     });
+
+    test('losing a requirement disarms Strict visibly: reminders carry on '
+        'as Focused, and only a deliberate arm brings Strict back', () async {
+      var status = await armStrict();
+      expect(status.plan!.strictDisarm, isNull);
+      // Armed Strict arrives like Focused (and adds the lock).
+      expect(reminders.pending.values.map((r) => r.presentation).toSet(), {
+        ReminderPresentation.takeover,
+      });
+
+      // Device Admin is switched off in system settings, Khushu' closed.
+      now = now.add(const Duration(minutes: 30));
+      strict.adminActive = false;
+      status = await coordinator.rebuild();
+
+      // Still the plan the user asked for, with when and why it disarmed.
+      expect(status.plan!.tier, InterventionTier.strict);
+      expect(status.plan!.strictDisarm?.at, now);
+      expect(status.plan!.strictDisarm?.missing, {
+        StrictRequirement.deviceAdmin,
+      });
+      expect(store.plan!.strictDisarm, status.plan!.strictDisarm);
+      // Reminders still arrive, as Focused.
+      expect(status.upcoming, isNotEmpty);
+      expect(reminders.pending.values.map((r) => r.presentation).toSet(), {
+        ReminderPresentation.takeover,
+      });
+
+      // Turning it back on does not re-arm Strict by itself.
+      strict.adminActive = true;
+      status = await coordinator.rebuild();
+      expect(status.plan!.strictDisarm, isNotNull);
+
+      // Arming again, deliberately, does.
+      status = await armStrict();
+      expect(status.plan!.strictDisarm, isNull);
+    });
   });
 }
