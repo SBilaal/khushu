@@ -5,6 +5,7 @@ import 'package:khushu/features/plan/domain/notification_wording.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
+import 'package:khushu/features/plan/domain/strict_lock.dart';
 
 final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
   PrayerActionPlan? plan;
@@ -12,6 +13,7 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
   final Map<int, ScheduledDelivery> deliveriesById = {};
   final Map<String, CheckInEvent> eventsById = {};
   final Set<String> followUpIds = {};
+  final Map<int, StrictLockRecord> strictLocksById = {};
 
   /// Runs before each write, to stand in for another process (such as the
   /// background notification isolate) writing between a read and a write.
@@ -41,6 +43,10 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
   Future<Set<String>> followUpOccurrenceIds() async => Set.of(followUpIds);
 
   @override
+  Future<List<StrictLockRecord>> strictLocks() async =>
+      strictLocksById.values.toList();
+
+  @override
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
     List<String> removeSnapshotIds = const [],
@@ -48,6 +54,8 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
     List<int> removeDeliveryIds = const [],
     List<CheckInEvent> addEvents = const [],
     List<String> markFollowUpOccurrenceIds = const [],
+    List<StrictLockRecord> addStrictLocks = const [],
+    List<int> removeStrictLockIds = const [],
   }) async {
     final hook = beforeApply;
     beforeApply = null;
@@ -74,6 +82,10 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
       }
     }
     followUpIds.addAll(markFollowUpOccurrenceIds);
+    removeStrictLockIds.forEach(strictLocksById.remove);
+    for (final l in addStrictLocks) {
+      strictLocksById[l.id] = l;
+    }
   }
 }
 
@@ -210,4 +222,14 @@ final class FakeStrictLock implements StrictLock {
 
   @override
   Future<bool> deviceAdminActive() async => adminActive;
+
+  /// The locks the phone currently holds, by id.
+  final Map<int, DateTime> scheduled = {};
+
+  @override
+  Future<void> scheduleLocks(List<StrictLockRequest> locks) async {
+    scheduled
+      ..clear()
+      ..addEntries([for (final l in locks) MapEntry(l.id, l.at)]);
+  }
 }

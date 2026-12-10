@@ -7,6 +7,7 @@ import 'notification_wording.dart';
 import 'check_in.dart';
 import 'occurrence.dart';
 import 'prayer_action_plan.dart';
+import 'strict_lock.dart';
 
 /// Remembers the lock-screen wording chosen on this device.
 abstract interface class NotificationWordingRepository {
@@ -36,6 +37,9 @@ abstract interface class OccurrenceStore {
 
   Future<Set<String>> followUpOccurrenceIds();
 
+  /// Every Strict lock asked for and not since cancelled, past and future.
+  Future<List<StrictLockRecord>> strictLocks();
+
   /// Applies every change in one transaction.
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
@@ -44,6 +48,8 @@ abstract interface class OccurrenceStore {
     List<int> removeDeliveryIds = const [],
     List<CheckInEvent> addEvents = const [],
     List<String> markFollowUpOccurrenceIds = const [],
+    List<StrictLockRecord> addStrictLocks = const [],
+    List<int> removeStrictLockIds = const [],
   });
 }
 
@@ -249,4 +255,18 @@ final class StrictNotReady implements Exception {
 abstract interface class StrictLock {
   /// Whether the user has turned Khushu' on as a Device Admin. Read live.
   Future<bool> deviceAdminActive();
+
+  /// Makes [locks] the phone's complete set of Strict locks: each is set
+  /// as an exact alarm, and any other lock it holds is cancelled. An empty
+  /// list cancels them all.
+  Future<void> scheduleLocks(List<StrictLockRequest> locks);
+}
+
+/// A Strict lock the phone should make at [at].
+@immutable
+final class StrictLockRequest {
+  const StrictLockRequest({required this.id, required this.at});
+
+  final int id;
+  final DateTime at;
 }

@@ -7,6 +7,7 @@ import '../domain/occurrence.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
+import '../domain/strict_lock.dart';
 
 /// An upcoming reminder and the occurrence it belongs to.
 typedef UpcomingReminder = ({
@@ -167,6 +168,7 @@ final class PrayerActionPlanCoordinator {
     final deliveries = await _occurrences.deliveries();
     final events = await _occurrences.events();
     final followUpIds = await _occurrences.followUpOccurrenceIds();
+    final lockRecords = await _occurrences.strictLocks();
     final wording = await _wordingRepository.load();
 
     final snapshotsById = <String, OccurrenceSnapshot>{
@@ -284,6 +286,21 @@ final class PrayerActionPlanCoordinator {
         _request(item.delivery, item.occurrence, plan, wording),
     ]);
 
+    // Only an armed Strict plan locks, and only at an arrival. The full set
+    // goes to the phone each time, so anything no longer wanted is dropped.
+    final locks = [
+      if (plan?.tier == InterventionTier.strict && plan?.strictDisarm == null)
+        for (final item in wanted)
+          if (item.delivery.trigger == DeliveryTrigger.arrival)
+            (occurrenceId: item.occurrence.id, delivery: item.delivery),
+    ];
+    await _strictLock.scheduleLocks([
+      for (final l in locks)
+        StrictLockRequest(id: l.delivery.id, at: l.delivery.at),
+    ]);
+    final lockIds = {for (final l in locks) l.delivery.id};
+    final recordedLockIds = {for (final r in lockRecords) r.id};
+
     final keptIds = {for (final s in keepSnapshots) s.id};
     await _occurrences.apply(
       addSnapshots: addSnapshots,
@@ -302,6 +319,22 @@ final class PrayerActionPlanCoordinator {
           if (!deliveries.any((existing) => existing.id == d.id)) d,
       ],
       removeDeliveryIds: [for (final d in stale) d.id],
+      addStrictLocks: [
+        for (final l in locks)
+          if (!recordedLockIds.contains(l.delivery.id))
+            StrictLockRecord(
+              id: l.delivery.id,
+              occurrenceId: l.occurrenceId,
+              at: l.delivery.at,
+            ),
+      ],
+      // A lock cancelled before it was due never happened, so its record
+      // goes. Past or attempted ones stay as history.
+      removeStrictLockIds: [
+        for (final r in lockRecords)
+          if (!lockIds.contains(r.id) && r.at.isAfter(now) && r.attempt == null)
+            r.id,
+      ],
     );
 
     return PlanStatus(

@@ -1042,5 +1042,57 @@ void main() {
       status = await armStrict();
       expect(status.plan!.strictDisarm, isNull);
     });
+
+    List<DateTime> arrivalTimes() => [
+      for (final r in reminders.pending.values)
+        if (r.trigger == DeliveryTrigger.arrival) r.at,
+    ]..sort();
+
+    test('armed Strict asks the phone to lock at each arrival, and keeps a '
+        '"requested" record of each lock', () async {
+      await armStrict();
+
+      expect(strict.scheduled.values.toList()..sort(), arrivalTimes());
+      final records = await store.strictLocks();
+      expect(
+        {for (final r in records) r.id: r.at},
+        strict.scheduled,
+        reason: 'one record per lock asked for',
+      );
+      for (final record in records) {
+        expect(store.snapshotsById[record.occurrenceId]?.actionAt, record.at);
+        expect(record.attempt, isNull, reason: 'only requested so far');
+      }
+    });
+
+    test('Gentle, Focused and a disarmed Strict plan ask for no lock; '
+        'cancelled locks lose their record, past ones keep it', () async {
+      await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+        tier: InterventionTier.focused,
+      );
+      expect(strict.scheduled, isEmpty);
+      expect(await store.strictLocks(), isEmpty);
+
+      await armStrict();
+      final todaysLock = calculated(sunday, DailyTime.dhuhr);
+      expect(strict.scheduled.values, contains(todaysLock));
+
+      // Today's lock time passes; then Device Admin is turned off.
+      now = todaysLock.add(const Duration(minutes: 1));
+      strict.adminActive = false;
+      await coordinator.rebuild();
+
+      expect(strict.scheduled, isEmpty, reason: 'disarmed: no locks at all');
+      expect(
+        [for (final r in await store.strictLocks()) r.at],
+        [todaysLock],
+        reason:
+            'the past request stays as history; future ones were '
+            'cancelled before they were due, so they never happened',
+      );
+    });
   });
 }

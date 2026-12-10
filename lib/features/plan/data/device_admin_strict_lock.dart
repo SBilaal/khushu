@@ -20,4 +20,18 @@ final class DeviceAdminStrictLock implements StrictLock {
       return false;
     }
   }
+
+  @override
+  Future<void> scheduleLocks(List<StrictLockRequest> locks) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _device.invokeMethod<void>('scheduleStrictLocks', [
+        for (final l in locks)
+          {'id': l.id, 'atMillis': l.at.millisecondsSinceEpoch},
+      ]);
+    } on MissingPluginException {
+      // Nothing to cancel or set where the channel is absent; Strict cannot
+      // arm there either, since Device Admin then reads as off.
+    }
+  }
 }
