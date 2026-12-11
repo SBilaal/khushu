@@ -13,6 +13,8 @@ class KhushuSetupFrame extends StatefulWidget {
     required this.child,
     this.step,
     this.stepCount = 3,
+    this.note,
+    this.showBack = true,
   });
 
   final Widget child;
@@ -20,6 +22,12 @@ class KhushuSetupFrame extends StatefulWidget {
   /// The one-based step, or null outside first setup (no count is shown).
   final int? step;
   final int stepCount;
+
+  /// A platform note shown before the step, such as `Android only`.
+  final String? note;
+
+  /// False on a page that ends a flow, where going back would undo nothing.
+  final bool showBack;
 
   @override
   State<KhushuSetupFrame> createState() => _KhushuSetupFrameState();
@@ -71,14 +79,24 @@ class _KhushuSetupFrameState extends State<KhushuSetupFrame> {
                   ),
                   child: Row(
                     children: [
-                      const BackButton(),
+                      if (widget.showBack)
+                        const BackButton()
+                      else
+                        const SizedBox(height: KhushuSpacing.touchMin),
                       const Spacer(),
-                      if (step != null)
+                      if (step != null || widget.note != null)
                         Semantics(
-                          label: 'Step $step of ${widget.stepCount}',
+                          label: [
+                            ?widget.note,
+                            if (step != null)
+                              'Step $step of ${widget.stepCount}',
+                          ].join(', '),
                           excludeSemantics: true,
                           child: Text(
-                            '$step / ${widget.stepCount}',
+                            [
+                              ?widget.note,
+                              if (step != null) '$step / ${widget.stepCount}',
+                            ].join(' · '),
                             style: type.meta.copyWith(
                               color: colors.textSupport,
                             ),

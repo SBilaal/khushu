@@ -256,6 +256,13 @@ abstract interface class StrictLock {
   /// Whether the user has turned Khushu' on as a Device Admin. Read live.
   Future<bool> deviceAdminActive();
 
+  /// Opens Android's own screen where the user can turn Khushu' on as a
+  /// Device Admin. Returns once it is shown; read [deviceAdminActive] after.
+  Future<void> requestDeviceAdmin();
+
+  /// Turns Khushu' off as a Device Admin, so it can be uninstalled.
+  Future<void> removeDeviceAdmin();
+
   /// Makes [locks] the phone's complete set of Strict locks: each is set
   /// as an exact alarm, and any other lock it holds is cancelled. An empty
   /// list cancels them all.

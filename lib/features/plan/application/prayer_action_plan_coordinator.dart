@@ -25,6 +25,7 @@ final class PlanStatus {
     this.fullScreenAllowed = false,
     this.wording = NotificationWording.detailed,
     this.backgroundLimits = const {},
+    this.deviceAdminActive = false,
   });
 
   /// Null when no plan is armed.
@@ -44,6 +45,25 @@ final class PlanStatus {
 
   /// Maker restrictions that can hold or drop reminders on this phone.
   final Set<BackgroundLimit> backgroundLimits;
+
+  /// Whether Khushu' is a Device Admin on this phone, read live.
+  final bool deviceAdminActive;
+
+  /// The Strict requirements this phone does not meet, as read with this
+  /// status.
+  Set<StrictRequirement> get strictMissing => {
+    if (!notificationsAllowed) StrictRequirement.notifications,
+    if (!exactTimingAllowed) StrictRequirement.exactAlarms,
+    if (!deviceAdminActive) StrictRequirement.deviceAdmin,
+  };
+
+  /// The plan asks for Strict and it is locking.
+  bool get strictArmed =>
+      plan?.tier == InterventionTier.strict && plan?.strictDisarm == null;
+
+  /// The plan asks for Strict, but it was disarmed and needs repair.
+  bool get strictDisarmed =>
+      plan?.tier == InterventionTier.strict && plan?.strictDisarm != null;
 
   /// An armed "next prayer" or "today" plan with nothing left to remind.
   bool get finished => plan != null && upcoming.isEmpty;
@@ -137,6 +157,20 @@ final class PrayerActionPlanCoordinator {
     }
     return _rebuild();
   });
+
+  /// Arms the saved plan again, unchanged except for [tier]: a deliberate
+  /// re-arm of a disarmed Strict plan, or stepping down to Focused. Strict
+  /// is refused, with nothing saved, unless every requirement is met.
+  Future<PlanStatus> changeTier(InterventionTier tier) async {
+    final plan = await _plans.loadPlan();
+    if (plan == null) throw StateError('No plan to change.');
+    return arm(
+      rules: plan.rules,
+      arming: plan.arming,
+      completionDelayMinutes: plan.completionDelayMinutes,
+      tier: tier,
+    );
+  }
 
   /// The Strict requirements this phone does not meet right now.
   Future<Set<StrictRequirement>> missingStrictRequirements() async => {
@@ -372,6 +406,7 @@ final class PrayerActionPlanCoordinator {
       fullScreenAllowed: await _reminders.fullScreenAllowed(),
       wording: wording,
       backgroundLimits: await _reminders.backgroundLimits(),
+      deviceAdminActive: await _strictLock.deviceAdminActive(),
     );
   }
 
@@ -828,6 +863,7 @@ final class PrayerActionPlanCoordinator {
       followUpUsedIds: followUpIds,
       now: now,
       referenceDate: referenceDate,
+      strictLocks: await _occurrences.strictLocks(),
     );
   }
 

@@ -23,6 +23,21 @@ final class DeviceAdminStrictLock implements StrictLock {
   }
 
   @override
+  Future<void> requestDeviceAdmin() => _call('requestDeviceAdmin');
+
+  @override
+  Future<void> removeDeviceAdmin() => _call('removeDeviceAdmin');
+
+  static Future<void> _call(String method) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _device.invokeMethod<void>(method);
+    } on MissingPluginException {
+      // No Device Admin here; it reads as off.
+    }
+  }
+
+  @override
   Future<void> scheduleLocks(List<StrictLockRequest> locks) async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {

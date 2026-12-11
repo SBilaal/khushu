@@ -3,6 +3,7 @@ import 'package:meta/meta.dart';
 import '../../schedule/domain/daily_schedule.dart';
 import 'occurrence.dart';
 import 'prayer_action_plan.dart';
+import 'strict_lock.dart';
 
 /// Voluntary actions a user can record for an occurrence.
 enum CheckInEventType { preparing, prayed }
@@ -238,6 +239,7 @@ final class HabitOccurrenceEntry {
     required this.preparingEvent,
     required this.prayedEvent,
     required this.followUpUsed,
+    this.strictLock,
   });
 
   /// Derives status, timing, and stage from [events] for [snapshot].
@@ -245,6 +247,7 @@ final class HabitOccurrenceEntry {
     required OccurrenceSnapshot snapshot,
     required Iterable<CheckInEvent> events,
     required bool followUpUsed,
+    StrictLockRecord? strictLock,
   }) {
     CheckInEvent? preparingEvent;
     CheckInEvent? prayedEvent;
@@ -269,6 +272,7 @@ final class HabitOccurrenceEntry {
       preparingEvent: preparingEvent,
       prayedEvent: prayedEvent,
       followUpUsed: followUpUsed,
+      strictLock: strictLock,
     );
   }
 
@@ -278,6 +282,10 @@ final class HabitOccurrenceEntry {
   final CheckInEvent? preparingEvent;
   final CheckInEvent? prayedEvent;
   final bool followUpUsed;
+
+  /// The Strict lock asked for at this occurrence, and what the phone saw,
+  /// if Strict was armed for it.
+  final StrictLockRecord? strictLock;
 
   bool get canRespond => status != PrayerStatus.prayed;
 
@@ -412,6 +420,7 @@ final class HabitHistory {
     required Set<String> followUpUsedIds,
     required DateTime now,
     LocalDate? referenceDate,
+    List<StrictLockRecord> strictLocks = const [],
   }) {
     if (!now.isUtc) {
       throw ArgumentError.value(now, 'now', 'must be UTC');
@@ -419,6 +428,15 @@ final class HabitHistory {
     final eventsByOccurrence = <String, List<CheckInEvent>>{};
     for (final event in events) {
       (eventsByOccurrence[event.occurrenceId] ??= []).add(event);
+    }
+
+    // The latest lock asked for each occurrence.
+    final lockByOccurrence = <String, StrictLockRecord>{};
+    for (final lock in strictLocks) {
+      final current = lockByOccurrence[lock.occurrenceId];
+      if (current == null || lock.at.isAfter(current.at)) {
+        lockByOccurrence[lock.occurrenceId] = lock;
+      }
     }
 
     final projected = <HabitOccurrenceEntry>[];
@@ -432,6 +450,7 @@ final class HabitHistory {
           snapshot: snapshot,
           events: occurrenceEvents,
           followUpUsed: followUpUsedIds.contains(snapshot.id),
+          strictLock: lockByOccurrence[snapshot.id],
         ),
       );
     }

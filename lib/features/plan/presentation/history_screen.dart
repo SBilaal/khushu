@@ -10,6 +10,7 @@ import '../../schedule/presentation/schedule_providers.dart';
 import '../../schedule/presentation/time_format.dart';
 import '../domain/check_in.dart';
 import '../domain/prayer_action_plan.dart';
+import '../domain/strict_lock.dart';
 import 'arrival_screen.dart';
 import 'late_check_in_screen.dart';
 import 'plan_providers.dart';
@@ -732,6 +733,15 @@ class _EntryDetail extends ConsumerWidget {
               style: meta,
             ),
           ],
+          if (entry.strictLock case final lock?
+              when !lock.at.isAfter(ref.watch(clockProvider)())) ...[
+            const SizedBox(height: KhushuSpacing.xSmall),
+            Text(
+              strictLockLine(lock, wall),
+              key: Key('strict-lock-${snapshot.id}'),
+              style: meta,
+            ),
+          ],
           if (entry.prayedEvent case final prayed?) ...[
             const SizedBox(height: KhushuSpacing.xSmall),
             Text(
@@ -766,3 +776,37 @@ class _EntryDetail extends ConsumerWidget {
     );
   }
 }
+
+/// What is known about a Strict lock, in the order it became known: asked
+/// for, then what the phone saw. Never claims a lock the phone did not see.
+String strictLockLine(StrictLockRecord lock, String Function(DateTime) wall) =>
+    switch (lock.attempt) {
+      null => 'Lock requested ${wall(lock.at)} · nothing recorded',
+      StrictLockAttempt(
+        outcome: StrictLockOutcome.locked,
+        :final attemptedAt,
+      ) =>
+        'Locked ${wall(attemptedAt)}',
+      StrictLockAttempt(
+        outcome: StrictLockOutcome.alreadyLocked,
+        :final attemptedAt,
+      ) =>
+        'Lock ${wall(attemptedAt)} · phone was already locked',
+      StrictLockAttempt(
+        outcome: StrictLockOutcome.unconfirmed,
+        :final attemptedAt,
+      ) =>
+        'Lock ${wall(attemptedAt)} · not confirmed',
+      StrictLockAttempt(
+        outcome: StrictLockOutcome.failed,
+        :final attemptedAt,
+        :final reason,
+      ) =>
+        'Lock failed ${wall(attemptedAt)} · ${switch (reason) {
+          'late' => 'came too late',
+          'notPermitted' => 'phone refused',
+          'deviceAdminOff' => 'Device Admin off',
+          'notificationsOff' => 'notifications off',
+          _ => 'unknown reason',
+        }}',
+    };

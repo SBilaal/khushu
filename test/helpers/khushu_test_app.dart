@@ -84,7 +84,10 @@ Widget khushuTestApp({
       reminderSchedulerProvider.overrideWithValue(
         reminders ?? FakeReminderScheduler(),
       ),
-      strictLockProvider.overrideWithValue(strictLock ?? FakeStrictLock()),
+      strictLockProvider.overrideWithValue(
+        // A fresh phone: Khushu' is not a Device Admin until the user says so.
+        strictLock ?? (FakeStrictLock()..adminActive = false),
+      ),
       appearanceRepositoryProvider.overrideWithValue(
         appearance ?? InMemoryAppearanceRepository(),
       ),

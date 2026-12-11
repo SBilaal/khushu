@@ -223,6 +223,19 @@ final class FakeStrictLock implements StrictLock {
   @override
   Future<bool> deviceAdminActive() async => adminActive;
 
+  /// What the user does on Android's Device Admin screen.
+  bool grantsAdmin = true;
+  int adminRequests = 0;
+
+  @override
+  Future<void> requestDeviceAdmin() async {
+    adminRequests++;
+    if (grantsAdmin) adminActive = true;
+  }
+
+  @override
+  Future<void> removeDeviceAdmin() async => adminActive = false;
+
   /// The locks the phone currently holds, by id.
   final Map<int, DateTime> scheduled = {};
 

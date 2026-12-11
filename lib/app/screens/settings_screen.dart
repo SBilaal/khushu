@@ -44,6 +44,40 @@ class SettingsScreen extends ConsumerWidget {
     ref.invalidate(planStatusProvider);
   }
 
+  /// Turns Device Admin off. While Strict is armed it asks first, because
+  /// Strict then disarms.
+  Future<void> _turnOffDeviceAdmin(
+    BuildContext context,
+    WidgetRef ref,
+    PlanStatus status,
+  ) async {
+    if (status.strictArmed) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Turn off Device Admin?'),
+          content: const Text(
+            'Strict Arrival will disarm. Your reminders still arrive, as '
+            'Focused.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Turn off'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    await ref.read(strictLockProvider).removeDeviceAdmin();
+    ref.invalidate(planStatusProvider);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final type = context.khushuType;
@@ -118,6 +152,19 @@ class SettingsScreen extends ConsumerWidget {
                 plan: PrayerActionPlan(tier: InterventionTier.focused),
               ))
                 FocusedCapabilityNote(status: plan),
+              // Only while it is on: an active Device Admin also blocks
+              // uninstalling Khushu', so turning it off is always here.
+              if (plan case PlanStatus(deviceAdminActive: true))
+                KhushuSettingsRow(
+                  key: const Key('device-admin-row'),
+                  label: 'Device Admin',
+                  support: 'Lets Khushu\' lock the screen for Strict Arrival.',
+                  value: 'On',
+                  trailing: TextButton(
+                    onPressed: () => _turnOffDeviceAdmin(context, ref, plan),
+                    child: const Text('Turn off'),
+                  ),
+                ),
             ],
             const SizedBox(height: KhushuSpacing.sectionGap),
             const KhushuEyebrow('Privacy'),
