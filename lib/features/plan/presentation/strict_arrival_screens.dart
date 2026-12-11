@@ -225,7 +225,7 @@ class StrictArmedScreen extends ConsumerWidget {
             titleStyle: type.displayPrayer,
             body:
                 '${next.occurrence.prayer.label} · '
-                '${shortPrayerRule(plan!.rules[next.occurrence.prayer]!)}',
+                '${captionPrayerRule(plan!.rules[next.occurrence.prayer]!).replaceFirst('+', '')}',
           ),
         if (plan != null) ...[
           const SizedBox(height: KhushuSpacing.xLarge),
