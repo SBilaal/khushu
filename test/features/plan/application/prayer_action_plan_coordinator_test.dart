@@ -1324,37 +1324,53 @@ void main() {
       }
     });
 
-    test('turning silence off for the prayer, deselecting it, or turning the '
-        'plan off ends an active window at once', () async {
-      Future<int> startTodaysDhuhr() async {
-        now = testNow;
+    test('a window that already ran is never planned again, even if the '
+        'clock is set back before its start', () async {
+      await armDhuhrAndAsr();
+      await coordinator.setSilence(Prayer.dhuhr, 20);
+      final id = todaysDhuhrWindow();
+      silence.start(id, dhuhr);
+      silence.end(id, dhuhr.add(const Duration(minutes: 20)));
+      now = dhuhr.add(const Duration(minutes: 21));
+      await coordinator.rebuild();
+
+      now = dhuhr.subtract(const Duration(minutes: 5));
+      await coordinator.rebuild();
+
+      expect(silence.pending, isNot(contains(id)));
+      expect(store.silenceWindowsById[id]!.outcome, SilenceOutcome.restored);
+    });
+
+    group('an active window ends at once when', () {
+      late int id;
+      setUp(() async {
         await armDhuhrAndAsr();
         await coordinator.setSilence(Prayer.dhuhr, 20);
-        final id = todaysDhuhrWindow();
+        id = todaysDhuhrWindow();
         now = dhuhr.add(const Duration(minutes: 1));
         silence.start(id, dhuhr);
         await coordinator.rebuild();
-        return id;
-      }
+      });
 
-      var id = await startTodaysDhuhr();
-      await coordinator.setSilence(Prayer.dhuhr, null);
-      expect(silence.endedEarly, [id]);
+      test('silence is turned off for the prayer', () async {
+        await coordinator.setSilence(Prayer.dhuhr, null);
+        expect(silence.endedEarly, [id]);
+      });
 
-      silence.endedEarly.clear();
-      id = await startTodaysDhuhr();
-      await coordinator.disarm();
-      expect(silence.endedEarly, [id]);
-      expect(silence.pending, isEmpty);
+      test('the plan is turned off', () async {
+        await coordinator.disarm();
+        expect(silence.endedEarly, [id]);
+        expect(silence.pending, isEmpty);
+      });
 
-      silence.endedEarly.clear();
-      id = await startTodaysDhuhr();
-      await coordinator.arm(
-        rules: {Prayer.asr: const OffsetRule(0)},
-        arming: ArmingPeriod.recurring,
-        completionDelayMinutes: 15,
-      );
-      expect(silence.endedEarly, [id]);
+      test('the prayer is deselected', () async {
+        await coordinator.arm(
+          rules: {Prayer.asr: const OffsetRule(0)},
+          arming: ArmingPeriod.recurring,
+          completionDelayMinutes: 15,
+        );
+        expect(silence.endedEarly, [id]);
+      });
     });
 
     test('"End silence now" ends the active window', () async {

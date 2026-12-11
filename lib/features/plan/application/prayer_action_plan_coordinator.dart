@@ -425,11 +425,22 @@ final class PrayerActionPlanCoordinator {
     // Silence at each arrival of a prayer that has it on, but only when it
     // can happen on time: with Do Not Disturb access and exact alarms.
     // Otherwise none is planned and the plan shows silence as inactive.
+    // A window that has already started, even if it has since ended, is
+    // never planned again: moving the action time later must not silence
+    // the same prayer twice.
+    final startedWindowIds = {
+      for (final w in storedWindows)
+        if (w.start != null) w.id,
+      for (final r in silenceReports) r.id,
+    };
     final silenceOn = plan != null && silenceAccess && exactTiming;
     final windows = [
       if (silenceOn)
         for (final item in wanted)
-          if (item.delivery.trigger == DeliveryTrigger.arrival)
+          if (item.delivery.trigger == DeliveryTrigger.arrival &&
+              !startedWindowIds.contains(
+                ScheduledDelivery.silenceIdFor(item.occurrence.id),
+              ))
             if (silenceSettings.minutes[item.occurrence.prayer]
                 case final minutes?)
               SilenceWindowRecord(
