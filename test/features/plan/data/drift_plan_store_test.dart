@@ -97,7 +97,7 @@ void main() {
   });
 
   test('a disarmed Strict plan survives reopening, and so does what was '
-      'missing', () async {
+      'missing or the lock failure', () async {
     final strict =
         PrayerActionPlan(
           rules: plan.rules,
@@ -118,8 +118,17 @@ void main() {
     await first.close();
 
     final second = open();
-    addTearDown(second.close);
     expect(await DriftPlanStore(second).loadPlan(), strict);
+
+    // Disarmed by a lock that failed, with nothing missing.
+    final failed = strict.disarmStrict(
+      StrictDisarm(at: DateTime.utc(2026, 11, 16, 12), lockFailure: 'late'),
+    );
+    await DriftPlanStore(second).savePlan(failed);
+    await second.close();
+    final third = open();
+    addTearDown(third.close);
+    expect(await DriftPlanStore(third).loadPlan(), failed);
   });
 
   test('Strict lock records survive reopening, requested or attempted, '

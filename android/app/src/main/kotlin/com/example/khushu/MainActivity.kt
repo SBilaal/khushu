@@ -97,7 +97,13 @@ class MainActivity : FlutterActivity() {
                         StrictLocks.replaceAll(this, locks)
                         result.success(null)
                     }
-                    "takeStrictLockAttempts" -> result.success(StrictLocks.takeAttempts(this))
+                    "pendingStrictLockAttempts" ->
+                        result.success(StrictLocks.pendingAttempts(this))
+                    "acknowledgeStrictLockAttempts" -> {
+                        val ids = (call.arguments as List<*>).map { (it as Number).toInt() }
+                        StrictLocks.acknowledgeAttempts(this, ids.toSet())
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

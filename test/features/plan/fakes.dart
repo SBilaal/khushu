@@ -232,4 +232,35 @@ final class FakeStrictLock implements StrictLock {
       ..clear()
       ..addEntries([for (final l in locks) MapEntry(l.id, l.at)]);
   }
+
+  /// What the phone has logged and not yet had acknowledged.
+  final List<StrictLockReport> log = [];
+
+  /// When false, acknowledgements are lost, as if the app died between
+  /// saving the attempts and acknowledging them.
+  bool acknowledges = true;
+
+  /// Simulates lock [id] coming due on the phone.
+  void attempt(
+    int id,
+    DateTime attemptedAt,
+    StrictLockOutcome outcome, [
+    String? reason,
+  ]) => log.add((
+    id: id,
+    attempt: StrictLockAttempt(
+      attemptedAt: attemptedAt,
+      outcome: outcome,
+      reason: reason,
+    ),
+  ));
+
+  @override
+  Future<List<StrictLockReport>> pendingAttempts() async => List.of(log);
+
+  @override
+  Future<void> acknowledgeAttempts(List<int> ids) async {
+    if (!acknowledges) return;
+    log.removeWhere((r) => ids.contains(r.id));
+  }
 }

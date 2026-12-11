@@ -260,7 +260,18 @@ abstract interface class StrictLock {
   /// as an exact alarm, and any other lock it holds is cancelled. An empty
   /// list cancels them all.
   Future<void> scheduleLocks(List<StrictLockRequest> locks);
+
+  /// What the phone logged when locks came due, oldest first, since they
+  /// were last acknowledged. Reading removes nothing.
+  Future<List<StrictLockReport>> pendingAttempts();
+
+  /// Removes the attempts for lock [ids] from the phone's log, once they
+  /// are saved. Attempts logged since the read are kept.
+  Future<void> acknowledgeAttempts(List<int> ids);
 }
+
+/// The phone's [attempt] at lock [id].
+typedef StrictLockReport = ({int id, StrictLockAttempt attempt});
 
 /// A Strict lock the phone should make at [at].
 @immutable

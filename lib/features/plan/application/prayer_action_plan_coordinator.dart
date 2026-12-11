@@ -162,13 +162,20 @@ final class PrayerActionPlanCoordinator {
 
   Future<PlanStatus> _rebuild() async {
     final now = _now;
-    final plan = await _disarmStrictIfUnready(await _plans.loadPlan(), now);
+    // What the phone saw when locks came due. Read before anything else, so
+    // a failed lock disarms Strict in this same rebuild.
+    final lockReports = await _strictLock.pendingAttempts();
+    final plan = await _disarmStrictIfUnready(
+      await _plans.loadPlan(),
+      now,
+      lockReports,
+    );
     final profile = await _profiles.load();
     final snapshots = await _occurrences.snapshots();
     final deliveries = await _occurrences.deliveries();
     final events = await _occurrences.events();
     final followUpIds = await _occurrences.followUpOccurrenceIds();
-    final lockRecords = await _occurrences.strictLocks();
+    final storedLocks = await _occurrences.strictLocks();
     final wording = await _wordingRepository.load();
 
     final snapshotsById = <String, OccurrenceSnapshot>{
@@ -299,7 +306,20 @@ final class PrayerActionPlanCoordinator {
         StrictLockRequest(id: l.delivery.id, at: l.delivery.at),
     ]);
     final lockIds = {for (final l in locks) l.delivery.id};
-    final recordedLockIds = {for (final r in lockRecords) r.id};
+    final attemptsById = {for (final r in lockReports) r.id: r.attempt};
+    final lockRecords = [
+      for (final r in storedLocks)
+        if (attemptsById[r.id] case final attempt? when attempt != r.attempt)
+          StrictLockRecord(
+            id: r.id,
+            occurrenceId: r.occurrenceId,
+            at: r.at,
+            attempt: attempt,
+          )
+        else
+          r,
+    ];
+    final recordedLockIds = {for (final r in storedLocks) r.id};
 
     final keptIds = {for (final s in keepSnapshots) s.id};
     await _occurrences.apply(
@@ -320,6 +340,10 @@ final class PrayerActionPlanCoordinator {
       ],
       removeDeliveryIds: [for (final d in stale) d.id],
       addStrictLocks: [
+        // Attempts the phone reported, saved onto their requests. Saving
+        // the same attempt twice changes nothing.
+        for (final r in lockRecords)
+          if (!storedLocks.contains(r)) r,
         for (final l in locks)
           if (!recordedLockIds.contains(l.delivery.id))
             StrictLockRecord(
@@ -336,6 +360,9 @@ final class PrayerActionPlanCoordinator {
             r.id,
       ],
     );
+    // Only now that they are saved may the phone forget them. If the app
+    // dies before this, they are read and saved again next time.
+    await _strictLock.acknowledgeAttempts([for (final r in lockReports) r.id]);
 
     return PlanStatus(
       plan: plan,
@@ -348,12 +375,13 @@ final class PrayerActionPlanCoordinator {
     );
   }
 
-  /// Fail-closed: an armed Strict plan that has lost a requirement is
-  /// disarmed and saved that way, recording when and what was missing. It
-  /// never re-arms by itself.
+  /// Fail-closed: an armed Strict plan that has lost a requirement, or
+  /// whose lock failed on the phone since it was armed, is disarmed and
+  /// saved that way, recording when and why. It never re-arms by itself.
   Future<PrayerActionPlan?> _disarmStrictIfUnready(
     PrayerActionPlan? plan,
     DateTime now,
+    List<StrictLockReport> lockReports,
   ) async {
     if (plan == null ||
         plan.tier != InterventionTier.strict ||
@@ -361,8 +389,24 @@ final class PrayerActionPlanCoordinator {
       return plan;
     }
     final missing = await missingStrictRequirements();
-    if (missing.isEmpty) return plan;
-    final disarmed = plan.disarmStrict(StrictDisarm(at: now, missing: missing));
+    // A failure from before the user last armed was already answered.
+    final failure = lockReports
+        .where(
+          (r) =>
+              r.attempt.outcome == StrictLockOutcome.failed &&
+              !r.attempt.attemptedAt.isBefore(plan.armedAt),
+        )
+        .lastOrNull;
+    if (missing.isEmpty && failure == null) return plan;
+    final disarmed = plan.disarmStrict(
+      StrictDisarm(
+        at: now,
+        missing: missing,
+        lockFailure: failure == null
+            ? null
+            : (failure.attempt.reason ?? 'unknown'),
+      ),
+    );
     await _plans.savePlan(disarmed);
     return disarmed;
   }

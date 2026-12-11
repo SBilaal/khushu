@@ -138,14 +138,21 @@ enum StrictRequirement {
   deviceAdmin,
 }
 
-/// Strict Arrival stopped locking at [at] because [missing] were off. The
-/// plan still asks for Strict; its reminders arrive as Focused until the
-/// user arms Strict again.
+/// Strict Arrival stopped locking at [at], because [missing] were off or a
+/// lock failed on the phone ([lockFailure], in the phone's words). The plan
+/// still asks for Strict; its reminders arrive as Focused until the user
+/// arms Strict again.
 @immutable
 final class StrictDisarm {
-  StrictDisarm({required this.at, required Set<StrictRequirement> missing})
-    : missing = Set.unmodifiable(missing) {
+  StrictDisarm({
+    required this.at,
+    Set<StrictRequirement> missing = const {},
+    this.lockFailure,
+  }) : missing = Set.unmodifiable(missing) {
     if (!at.isUtc) throw ArgumentError.value(at, 'at', 'must be UTC');
+    if (missing.isEmpty && lockFailure == null) {
+      throw ArgumentError('a disarm needs a missing requirement or a failure');
+    }
   }
 
   factory StrictDisarm.fromJson(Map<String, Object?> json) => StrictDisarm(
@@ -154,10 +161,14 @@ final class StrictDisarm {
       for (final name in json['missing'] as List)
         StrictRequirement.values.byName(name as String),
     },
+    lockFailure: json['lockFailure'] as String?,
   );
 
   final DateTime at;
   final Set<StrictRequirement> missing;
+
+  /// Why a lock failed, when that is what disarmed Strict.
+  final String? lockFailure;
 
   Map<String, Object?> toJson() => {
     'at': at.toIso8601String(),
@@ -165,17 +176,20 @@ final class StrictDisarm {
       for (final r in StrictRequirement.values)
         if (missing.contains(r)) r.name,
     ],
+    if (lockFailure != null) 'lockFailure': lockFailure,
   };
 
   @override
   bool operator ==(Object other) =>
       other is StrictDisarm &&
       other.at == at &&
+      other.lockFailure == lockFailure &&
       other.missing.length == missing.length &&
       other.missing.containsAll(missing);
 
   @override
-  int get hashCode => Object.hash(at, Object.hashAllUnordered(missing));
+  int get hashCode =>
+      Object.hash(at, lockFailure, Object.hashAllUnordered(missing));
 }
 
 /// The single active plan on this device: which prayers to act on, when,

@@ -19,7 +19,8 @@ import org.json.JSONObject
  * every alarm ([rearm]).
  *
  * What happens when a lock is due is logged here ([logAttempt]) and handed
- * to Dart the next time the app runs ([takeAttempts]). Everything runs on
+ * to Dart the next time the app runs ([pendingAttempts], then
+ * [acknowledgeAttempts] once saved). Everything runs on
  * the main thread, so reads and writes never interleave.
  */
 object StrictLocks {
@@ -118,7 +119,7 @@ object StrictLocks {
         outcome: String,
         reason: String? = null,
     ) {
-        val log = JSONArray(prefs(context).getString(KEY_ATTEMPTS, "[]"))
+        val log = attemptLog(context)
         log.put(
             JSONObject()
                 .put("id", id)
@@ -130,10 +131,16 @@ object StrictLocks {
         prefs(context).edit().putString(KEY_ATTEMPTS, log.toString()).commit()
     }
 
-    /** Every logged attempt, oldest first, then clears the log. */
-    fun takeAttempts(context: Context): List<Map<String, Any?>> {
-        val log = JSONArray(prefs(context).getString(KEY_ATTEMPTS, "[]"))
-        prefs(context).edit().remove(KEY_ATTEMPTS).commit()
+    private fun attemptLog(context: Context) =
+        JSONArray(prefs(context).getString(KEY_ATTEMPTS, "[]"))
+
+    /**
+     * Every logged attempt, oldest first. Reading removes nothing: Dart
+     * saves them, then [acknowledgeAttempts]. If the app dies in between,
+     * the same attempts are read again, and saving one twice is harmless.
+     */
+    fun pendingAttempts(context: Context): List<Map<String, Any?>> {
+        val log = attemptLog(context)
         return (0 until log.length()).map { i ->
             val entry = log.getJSONObject(i)
             mapOf(
@@ -144,5 +151,19 @@ object StrictLocks {
                 "reason" to if (entry.isNull("reason")) null else entry.getString("reason"),
             )
         }
+    }
+
+    /**
+     * Drops the attempts for [ids], which Dart has saved. Attempts logged
+     * since Dart read the log stay for the next read.
+     */
+    fun acknowledgeAttempts(context: Context, ids: Set<Int>) {
+        val log = attemptLog(context)
+        val kept = JSONArray()
+        for (i in 0 until log.length()) {
+            val entry = log.getJSONObject(i)
+            if (entry.getInt("id") !in ids) kept.put(entry)
+        }
+        prefs(context).edit().putString(KEY_ATTEMPTS, kept.toString()).commit()
     }
 }
