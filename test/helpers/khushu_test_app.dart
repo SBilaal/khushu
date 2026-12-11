@@ -63,6 +63,8 @@ Widget khushuTestApp({
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
   FakeStrictLock? strictLock,
+  FakeSilenceControl? silence,
+  InMemorySilenceSettingsRepository? silenceSettings,
   AppearanceRepository? appearance,
   NotificationWordingRepository? wording,
   DateTime? now,
@@ -88,6 +90,13 @@ Widget khushuTestApp({
         // A fresh phone: Khushu' is not a Device Admin until the user says so.
         strictLock ?? (FakeStrictLock()..adminActive = false),
       ),
+      // A fresh phone: no Do Not Disturb access until the user gives it.
+      silenceControlProvider.overrideWithValue(
+        silence ?? (FakeSilenceControl()..access = false),
+      ),
+      silenceSettingsRepositoryProvider.overrideWithValue(
+        silenceSettings ?? InMemorySilenceSettingsRepository(),
+      ),
       appearanceRepositoryProvider.overrideWithValue(
         appearance ?? InMemoryAppearanceRepository(),
       ),
@@ -106,6 +115,8 @@ Future<void> pumpKhushu(
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
   FakeStrictLock? strictLock,
+  FakeSilenceControl? silence,
+  InMemorySilenceSettingsRepository? silenceSettings,
   AppearanceRepository? appearance,
   NotificationWordingRepository? wording,
   DateTime? now,
@@ -118,6 +129,8 @@ Future<void> pumpKhushu(
       planStore: planStore,
       reminders: reminders,
       strictLock: strictLock,
+      silence: silence,
+      silenceSettings: silenceSettings,
       appearance: appearance,
       wording: wording,
       now: now,

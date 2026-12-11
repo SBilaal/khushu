@@ -105,6 +105,20 @@ class StrictLocks extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Silence windows planned with the phone, kept past their time as
+/// history, with what the phone reported at each start and end. Local only.
+@DataClassName('StoredSilenceWindow')
+class SilenceWindows extends Table {
+  IntColumn get id => integer()();
+  TextColumn get occurrenceId => text()();
+
+  /// The whole record as JSON.
+  TextColumn get payload => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// Small device-local app preferences, one row per key (for example the
 /// chosen appearance). Values are plain strings owned by their repository.
 @DataClassName('StoredAppPreference')
@@ -128,6 +142,7 @@ class AppPreferences extends Table {
     OccurrenceFollowUps,
     AppPreferences,
     StrictLocks,
+    SilenceWindows,
   ],
 )
 class KhushuDatabase extends _$KhushuDatabase {
@@ -137,7 +152,7 @@ class KhushuDatabase extends _$KhushuDatabase {
   static const activePlanId = 1;
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -156,6 +171,9 @@ class KhushuDatabase extends _$KhushuDatabase {
       }
       if (from < 5) {
         await m.createTable(strictLocks);
+      }
+      if (from < 6) {
+        await m.createTable(silenceWindows);
       }
     },
   );

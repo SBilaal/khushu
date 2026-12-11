@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/core/database/encrypted_database.dart';
 import 'package:khushu/core/database/khushu_database.dart';
 import 'package:khushu/features/plan/data/drift_plan_store.dart';
+import 'package:khushu/features/plan/data/drift_silence_settings_repository.dart';
+import 'package:khushu/features/plan/domain/silence.dart';
 import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
@@ -183,6 +185,79 @@ void main() {
     );
     await store.apply(addStrictLocks: [lock]);
     expect(await store.strictLocks(), [lock]);
+  });
+
+  test('silence windows survive reopening with what the phone saw, and '
+      'can be removed', () async {
+    final requested = SilenceWindowRecord(
+      id: 11,
+      occurrenceId: snapshot.id,
+      startAt: snapshot.actionAt,
+      endAt: snapshot.actionAt.add(const Duration(minutes: 20)),
+      level: SilenceLevel.priority,
+    );
+    final restored = SilenceWindowRecord(
+      id: 12,
+      occurrenceId: snapshot.id,
+      startAt: snapshot.actionAt.add(const Duration(days: 1)),
+      endAt: snapshot.actionAt.add(const Duration(days: 1, minutes: 30)),
+      level: SilenceLevel.alarms,
+      start: SilenceStep(
+        at: DateTime.utc(2026, 11, 16, 12, 0, 1),
+        outcome: SilenceOutcome.applied,
+      ),
+      end: SilenceStep(
+        at: DateTime.utc(2026, 11, 16, 12, 30),
+        outcome: SilenceOutcome.leftAlone,
+        reason: 'changedByUser',
+      ),
+    );
+    final first = open();
+    await DriftPlanStore(first).apply(addSilenceWindows: [requested, restored]);
+    await first.close();
+
+    final second = open();
+    addTearDown(second.close);
+    final reopened = DriftPlanStore(second);
+    expect(
+      await reopened.silenceWindows(),
+      unorderedEquals([requested, restored]),
+    );
+    await reopened.apply(removeSilenceWindowIds: [11]);
+    expect(await reopened.silenceWindows(), [restored]);
+  });
+
+  test('silence settings stay on this phone and survive reopening', () async {
+    final first = open();
+    expect(
+      await DriftSilenceSettingsRepository(first).load(),
+      SilenceSettings(),
+    );
+    final settings = SilenceSettings(
+      minutes: {Prayer.dhuhr: 20, Prayer.isha: 45},
+      level: SilenceLevel.alarms,
+    );
+    await DriftSilenceSettingsRepository(first).save(settings);
+    await first.close();
+
+    final second = open();
+    addTearDown(second.close);
+    expect(await DriftSilenceSettingsRepository(second).load(), settings);
+  });
+
+  test('a version 5 database keeps its plan and gains silence '
+      'windows', () async {
+    final v5 = open();
+    await DriftPlanStore(v5).savePlan(plan);
+    await v5.customStatement('DROP TABLE silence_windows');
+    await v5.customStatement('PRAGMA user_version = 5');
+    await v5.close();
+
+    final upgraded = open();
+    addTearDown(upgraded.close);
+    final store = DriftPlanStore(upgraded);
+    expect(await store.loadPlan(), plan);
+    expect(await store.silenceWindows(), isEmpty);
   });
 
   test('removing a plan and its work', () async {

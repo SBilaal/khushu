@@ -11,6 +11,8 @@ import '../domain/arrival.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
 import 'device_admin_strict_lock.dart';
+import 'device_silence_control.dart';
+import 'drift_silence_settings_repository.dart';
 import 'drift_notification_wording_repository.dart';
 import 'drift_plan_store.dart';
 import 'local_notification_scheduler.dart';
@@ -38,6 +40,8 @@ Future<void> khushuBackgroundNotificationResponse(
       occurrences: store,
       reminders: scheduler,
       strictLock: const DeviceAdminStrictLock(),
+      silence: const DeviceSilenceControl(),
+      silenceSettings: DriftSilenceSettingsRepository(database),
       wording: DriftNotificationWordingRepository(database),
       planner: OccurrencePlanner(calculator: calculator, zones: zones),
       zones: zones,

@@ -7,6 +7,7 @@ import '../domain/occurrence.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
+import '../domain/silence.dart';
 import '../domain/strict_lock.dart';
 
 /// An upcoming reminder and the occurrence it belongs to.
@@ -17,7 +18,7 @@ typedef UpcomingReminder = ({
 
 /// What the app shows about the plan.
 final class PlanStatus {
-  const PlanStatus({
+  PlanStatus({
     required this.plan,
     required this.upcoming,
     required this.notificationsAllowed,
@@ -26,7 +27,10 @@ final class PlanStatus {
     this.wording = NotificationWording.detailed,
     this.backgroundLimits = const {},
     this.deviceAdminActive = false,
-  });
+    SilenceSettings? silence,
+    this.silenceAccess = false,
+    this.activeSilence,
+  }) : silence = silence ?? SilenceSettings();
 
   /// Null when no plan is armed.
   final PrayerActionPlan? plan;
@@ -48,6 +52,20 @@ final class PlanStatus {
 
   /// Whether Khushu' is a Device Admin on this phone, read live.
   final bool deviceAdminActive;
+
+  /// Which prayers silence the phone on this device.
+  final SilenceSettings silence;
+
+  /// Whether Khushu' has Do Not Disturb access, read live.
+  final bool silenceAccess;
+
+  /// The silence window holding the phone quiet now, if any.
+  final ({Prayer prayer, DateTime endAt, SilenceLevel level})? activeSilence;
+
+  /// Silence is chosen for some prayer but cannot happen on time: Do Not
+  /// Disturb access or exact alarms are missing. Nothing silences late.
+  bool get silenceInactive =>
+      plan != null && silence.any && (!silenceAccess || !exactTimingAllowed);
 
   /// The Strict requirements this phone does not meet, as read with this
   /// status.
@@ -80,6 +98,8 @@ final class PrayerActionPlanCoordinator {
     required OccurrenceStore occurrences,
     required ReminderScheduler reminders,
     required StrictLock strictLock,
+    required SilenceControl silence,
+    required SilenceSettingsRepository silenceSettings,
     required NotificationWordingRepository wording,
     required OccurrencePlanner planner,
     required ZoneConverter zones,
@@ -90,6 +110,8 @@ final class PrayerActionPlanCoordinator {
        _occurrences = occurrences,
        _reminders = reminders,
        _strictLock = strictLock,
+       _silence = silence,
+       _silenceSettings = silenceSettings,
        _wordingRepository = wording,
        _planner = planner,
        _zones = zones,
@@ -106,6 +128,8 @@ final class PrayerActionPlanCoordinator {
   final OccurrenceStore _occurrences;
   final ReminderScheduler _reminders;
   final StrictLock _strictLock;
+  final SilenceControl _silence;
+  final SilenceSettingsRepository _silenceSettings;
   final NotificationWordingRepository _wordingRepository;
   final OccurrencePlanner _planner;
   final ZoneConverter _zones;
@@ -158,6 +182,32 @@ final class PrayerActionPlanCoordinator {
     return _rebuild();
   });
 
+  /// Turns silence on for [prayer] for [minutes], or off when null, then
+  /// rebuilds. Turning it off while that prayer's window is active ends it.
+  Future<PlanStatus> setSilence(Prayer prayer, int? minutes) =>
+      _serially(() async {
+        final settings = await _silenceSettings.load();
+        await _silenceSettings.save(settings.withPrayer(prayer, minutes));
+        return _rebuild();
+      });
+
+  /// Sets how much Do Not Disturb lets through, for every prayer. A window
+  /// already started keeps the level it began with.
+  Future<PlanStatus> setSilenceLevel(SilenceLevel level) => _serially(() async {
+    final settings = await _silenceSettings.load();
+    await _silenceSettings.save(settings.withLevel(level));
+    return _rebuild();
+  });
+
+  /// Ends every active silence window now, restoring the setting from
+  /// before it unless the person has changed it since.
+  Future<PlanStatus> endSilenceNow() => _serially(() async {
+    for (final active in await _silence.activeWindows()) {
+      await _silence.endNow(active.id);
+    }
+    return _rebuild();
+  });
+
   /// Arms the saved plan again, unchanged except for [tier]: a deliberate
   /// re-arm of a disarmed Strict plan, or stepping down to Focused. Strict
   /// is refused, with nothing saved, unless every requirement is met.
@@ -199,6 +249,7 @@ final class PrayerActionPlanCoordinator {
     // What the phone saw when locks came due. Read before anything else, so
     // a failed lock disarms Strict in this same rebuild.
     final lockReports = await _strictLock.pendingAttempts();
+    final silenceReports = await _silence.pendingReports();
     final plan = await _disarmStrictIfUnready(
       await _plans.loadPlan(),
       now,
@@ -210,6 +261,10 @@ final class PrayerActionPlanCoordinator {
     final events = await _occurrences.events();
     final followUpIds = await _occurrences.followUpOccurrenceIds();
     final storedLocks = await _occurrences.strictLocks();
+    final storedWindows = await _occurrences.silenceWindows();
+    final silenceSettings = await _silenceSettings.load();
+    final silenceAccess = await _silence.accessGranted();
+    final exactTiming = await _reminders.exactTimingAllowed();
     final wording = await _wordingRepository.load();
 
     final snapshotsById = <String, OccurrenceSnapshot>{
@@ -355,6 +410,70 @@ final class PrayerActionPlanCoordinator {
     ];
     final recordedLockIds = {for (final r in storedLocks) r.id};
 
+    // Silence at each arrival of a prayer that has it on, but only when it
+    // can happen on time: with Do Not Disturb access and exact alarms.
+    // Otherwise none is planned and the plan shows silence as inactive.
+    final silenceOn = plan != null && silenceAccess && exactTiming;
+    final windows = [
+      if (silenceOn)
+        for (final item in wanted)
+          if (item.delivery.trigger == DeliveryTrigger.arrival)
+            if (silenceSettings.minutes[item.occurrence.prayer]
+                case final minutes?)
+              SilenceWindowRecord(
+                id: ScheduledDelivery.silenceIdFor(item.occurrence.id),
+                occurrenceId: item.occurrence.id,
+                startAt: item.delivery.at,
+                endAt: item.delivery.at.add(Duration(minutes: minutes)),
+                level: silenceSettings.level,
+              ),
+    ];
+    await _silence.scheduleWindows([
+      for (final w in windows)
+        SilenceWindowRequest(
+          id: w.id,
+          startAt: w.startAt,
+          endAt: w.endAt,
+          level: w.level,
+        ),
+    ]);
+    final windowIds = {for (final w in windows) w.id};
+    final storedWindowsById = {for (final w in storedWindows) w.id: w};
+    // What the phone saw at each start and end, onto its planned window.
+    final reportedWindows = <int, SilenceWindowRecord>{};
+    for (final r in silenceReports) {
+      final record = reportedWindows[r.id] ?? storedWindowsById[r.id];
+      if (record != null) {
+        reportedWindows[r.id] = record.withStep(r.phase, r.step);
+      }
+    }
+
+    // A window holding the phone quiet ends now if what asked for it is
+    // gone: the plan was turned off, or the prayer or its silence was.
+    // Changing only the duration leaves it to end on time.
+    final silencedPrayers = plan == null
+        ? const <Prayer>{}
+        : {
+            for (final p in silenceSettings.minutes.keys)
+              if (plan.rules.containsKey(p)) p,
+          };
+    ({Prayer prayer, DateTime endAt, SilenceLevel level})? activeSilence;
+    for (final active in await _silence.activeWindows()) {
+      final record = storedWindowsById[active.id];
+      final prayer = record == null
+          ? null
+          : snapshotsById[record.occurrenceId]?.prayer;
+      if (prayer != null && !silencedPrayers.contains(prayer)) {
+        await _silence.endNow(active.id);
+      } else if (prayer != null) {
+        activeSilence ??= (
+          prayer: prayer,
+          endAt: active.endAt,
+          level: active.level,
+        );
+      }
+    }
+
     final keptIds = {for (final s in keepSnapshots) s.id};
     await _occurrences.apply(
       addSnapshots: addSnapshots,
@@ -393,20 +512,49 @@ final class PrayerActionPlanCoordinator {
           if (!lockIds.contains(r.id) && r.at.isAfter(now) && r.attempt == null)
             r.id,
       ],
+      addSilenceWindows: [
+        for (final w in windows)
+          if (!storedWindowsById.containsKey(w.id) &&
+              !reportedWindows.containsKey(w.id))
+            w
+          // A future window whose time or level changed before it started.
+          else if (storedWindowsById[w.id] case final stored?
+              when stored.start == null &&
+                  (stored.startAt != w.startAt ||
+                      stored.endAt != w.endAt ||
+                      stored.level != w.level))
+            w,
+        ...reportedWindows.values,
+      ],
+      // A window cancelled before it started never happened.
+      removeSilenceWindowIds: [
+        for (final w in storedWindows)
+          if (!windowIds.contains(w.id) &&
+              w.start == null &&
+              !reportedWindows.containsKey(w.id) &&
+              w.startAt.isAfter(now))
+            w.id,
+      ],
     );
     // Only now that they are saved may the phone forget them. If the app
     // dies before this, they are read and saved again next time.
     await _strictLock.acknowledgeAttempts([for (final r in lockReports) r.id]);
+    await _silence.acknowledgeReports([
+      for (final r in silenceReports) (id: r.id, phase: r.phase),
+    ]);
 
     return PlanStatus(
       plan: plan,
       upcoming: wanted,
       notificationsAllowed: await _reminders.notificationsAllowed(),
-      exactTimingAllowed: await _reminders.exactTimingAllowed(),
+      exactTimingAllowed: exactTiming,
       fullScreenAllowed: await _reminders.fullScreenAllowed(),
       wording: wording,
       backgroundLimits: await _reminders.backgroundLimits(),
       deviceAdminActive: await _strictLock.deviceAdminActive(),
+      silence: silenceSettings,
+      silenceAccess: silenceAccess,
+      activeSilence: activeSilence,
     );
   }
 

@@ -2400,6 +2400,264 @@ class StrictLocksCompanion extends UpdateCompanion<StoredStrictLock> {
   }
 }
 
+class $SilenceWindowsTable extends SilenceWindows
+    with TableInfo<$SilenceWindowsTable, StoredSilenceWindow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SilenceWindowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _occurrenceIdMeta = const VerificationMeta(
+    'occurrenceId',
+  );
+  @override
+  late final GeneratedColumn<String> occurrenceId = GeneratedColumn<String>(
+    'occurrence_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, occurrenceId, payload];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'silence_windows';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StoredSilenceWindow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('occurrence_id')) {
+      context.handle(
+        _occurrenceIdMeta,
+        occurrenceId.isAcceptableOrUnknown(
+          data['occurrence_id']!,
+          _occurrenceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_occurrenceIdMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StoredSilenceWindow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StoredSilenceWindow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      occurrenceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}occurrence_id'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+    );
+  }
+
+  @override
+  $SilenceWindowsTable createAlias(String alias) {
+    return $SilenceWindowsTable(attachedDatabase, alias);
+  }
+}
+
+class StoredSilenceWindow extends DataClass
+    implements Insertable<StoredSilenceWindow> {
+  final int id;
+  final String occurrenceId;
+
+  /// The whole record as JSON.
+  final String payload;
+  const StoredSilenceWindow({
+    required this.id,
+    required this.occurrenceId,
+    required this.payload,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['occurrence_id'] = Variable<String>(occurrenceId);
+    map['payload'] = Variable<String>(payload);
+    return map;
+  }
+
+  SilenceWindowsCompanion toCompanion(bool nullToAbsent) {
+    return SilenceWindowsCompanion(
+      id: Value(id),
+      occurrenceId: Value(occurrenceId),
+      payload: Value(payload),
+    );
+  }
+
+  factory StoredSilenceWindow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StoredSilenceWindow(
+      id: serializer.fromJson<int>(json['id']),
+      occurrenceId: serializer.fromJson<String>(json['occurrenceId']),
+      payload: serializer.fromJson<String>(json['payload']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'occurrenceId': serializer.toJson<String>(occurrenceId),
+      'payload': serializer.toJson<String>(payload),
+    };
+  }
+
+  StoredSilenceWindow copyWith({
+    int? id,
+    String? occurrenceId,
+    String? payload,
+  }) => StoredSilenceWindow(
+    id: id ?? this.id,
+    occurrenceId: occurrenceId ?? this.occurrenceId,
+    payload: payload ?? this.payload,
+  );
+  StoredSilenceWindow copyWithCompanion(SilenceWindowsCompanion data) {
+    return StoredSilenceWindow(
+      id: data.id.present ? data.id.value : this.id,
+      occurrenceId: data.occurrenceId.present
+          ? data.occurrenceId.value
+          : this.occurrenceId,
+      payload: data.payload.present ? data.payload.value : this.payload,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StoredSilenceWindow(')
+          ..write('id: $id, ')
+          ..write('occurrenceId: $occurrenceId, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, occurrenceId, payload);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StoredSilenceWindow &&
+          other.id == this.id &&
+          other.occurrenceId == this.occurrenceId &&
+          other.payload == this.payload);
+}
+
+class SilenceWindowsCompanion extends UpdateCompanion<StoredSilenceWindow> {
+  final Value<int> id;
+  final Value<String> occurrenceId;
+  final Value<String> payload;
+  const SilenceWindowsCompanion({
+    this.id = const Value.absent(),
+    this.occurrenceId = const Value.absent(),
+    this.payload = const Value.absent(),
+  });
+  SilenceWindowsCompanion.insert({
+    this.id = const Value.absent(),
+    required String occurrenceId,
+    required String payload,
+  }) : occurrenceId = Value(occurrenceId),
+       payload = Value(payload);
+  static Insertable<StoredSilenceWindow> custom({
+    Expression<int>? id,
+    Expression<String>? occurrenceId,
+    Expression<String>? payload,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (occurrenceId != null) 'occurrence_id': occurrenceId,
+      if (payload != null) 'payload': payload,
+    });
+  }
+
+  SilenceWindowsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? occurrenceId,
+    Value<String>? payload,
+  }) {
+    return SilenceWindowsCompanion(
+      id: id ?? this.id,
+      occurrenceId: occurrenceId ?? this.occurrenceId,
+      payload: payload ?? this.payload,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (occurrenceId.present) {
+      map['occurrence_id'] = Variable<String>(occurrenceId.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SilenceWindowsCompanion(')
+          ..write('id: $id, ')
+          ..write('occurrenceId: $occurrenceId, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$KhushuDatabase extends GeneratedDatabase {
   _$KhushuDatabase(QueryExecutor e) : super(e);
   $KhushuDatabaseManager get managers => $KhushuDatabaseManager(this);
@@ -2415,6 +2673,7 @@ abstract class _$KhushuDatabase extends GeneratedDatabase {
       $OccurrenceFollowUpsTable(this);
   late final $AppPreferencesTable appPreferences = $AppPreferencesTable(this);
   late final $StrictLocksTable strictLocks = $StrictLocksTable(this);
+  late final $SilenceWindowsTable silenceWindows = $SilenceWindowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2428,6 +2687,7 @@ abstract class _$KhushuDatabase extends GeneratedDatabase {
     occurrenceFollowUps,
     appPreferences,
     strictLocks,
+    silenceWindows,
   ];
 }
 
@@ -4000,6 +4260,183 @@ typedef $$StrictLocksTableProcessedTableManager =
       StoredStrictLock,
       PrefetchHooks Function()
     >;
+typedef $$SilenceWindowsTableCreateCompanionBuilder =
+    SilenceWindowsCompanion Function({
+      Value<int> id,
+      required String occurrenceId,
+      required String payload,
+    });
+typedef $$SilenceWindowsTableUpdateCompanionBuilder =
+    SilenceWindowsCompanion Function({
+      Value<int> id,
+      Value<String> occurrenceId,
+      Value<String> payload,
+    });
+
+class $$SilenceWindowsTableFilterComposer
+    extends Composer<_$KhushuDatabase, $SilenceWindowsTable> {
+  $$SilenceWindowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SilenceWindowsTableOrderingComposer
+    extends Composer<_$KhushuDatabase, $SilenceWindowsTable> {
+  $$SilenceWindowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SilenceWindowsTableAnnotationComposer
+    extends Composer<_$KhushuDatabase, $SilenceWindowsTable> {
+  $$SilenceWindowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+}
+
+class $$SilenceWindowsTableTableManager
+    extends
+        RootTableManager<
+          _$KhushuDatabase,
+          $SilenceWindowsTable,
+          StoredSilenceWindow,
+          $$SilenceWindowsTableFilterComposer,
+          $$SilenceWindowsTableOrderingComposer,
+          $$SilenceWindowsTableAnnotationComposer,
+          $$SilenceWindowsTableCreateCompanionBuilder,
+          $$SilenceWindowsTableUpdateCompanionBuilder,
+          (
+            StoredSilenceWindow,
+            BaseReferences<
+              _$KhushuDatabase,
+              $SilenceWindowsTable,
+              StoredSilenceWindow
+            >,
+          ),
+          StoredSilenceWindow,
+          PrefetchHooks Function()
+        > {
+  $$SilenceWindowsTableTableManager(
+    _$KhushuDatabase db,
+    $SilenceWindowsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SilenceWindowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SilenceWindowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SilenceWindowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> occurrenceId = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+              }) => SilenceWindowsCompanion(
+                id: id,
+                occurrenceId: occurrenceId,
+                payload: payload,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String occurrenceId,
+                required String payload,
+              }) => SilenceWindowsCompanion.insert(
+                id: id,
+                occurrenceId: occurrenceId,
+                payload: payload,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SilenceWindowsTable, StoredSilenceWindow>(table),
+                  BaseReferences<
+                    _$KhushuDatabase,
+                    $SilenceWindowsTable,
+                    StoredSilenceWindow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SilenceWindowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KhushuDatabase,
+      $SilenceWindowsTable,
+      StoredSilenceWindow,
+      $$SilenceWindowsTableFilterComposer,
+      $$SilenceWindowsTableOrderingComposer,
+      $$SilenceWindowsTableAnnotationComposer,
+      $$SilenceWindowsTableCreateCompanionBuilder,
+      $$SilenceWindowsTableUpdateCompanionBuilder,
+      (
+        StoredSilenceWindow,
+        BaseReferences<
+          _$KhushuDatabase,
+          $SilenceWindowsTable,
+          StoredSilenceWindow
+        >,
+      ),
+      StoredSilenceWindow,
+      PrefetchHooks Function()
+    >;
 
 class $KhushuDatabaseManager {
   final _$KhushuDatabase _db;
@@ -4020,4 +4457,6 @@ class $KhushuDatabaseManager {
       $$AppPreferencesTableTableManager(_db, _db.appPreferences);
   $$StrictLocksTableTableManager get strictLocks =>
       $$StrictLocksTableTableManager(_db, _db.strictLocks);
+  $$SilenceWindowsTableTableManager get silenceWindows =>
+      $$SilenceWindowsTableTableManager(_db, _db.silenceWindows);
 }

@@ -138,6 +138,11 @@ final class ScheduledDelivery {
     required DeliveryTrigger trigger,
   }) => _fnv1a31('$occurrenceId|$planRevision|${trigger.name}');
 
+  /// One silence window per occurrence, whatever the plan revision, so
+  /// re-arming never silences the same prayer twice.
+  static int silenceIdFor(String occurrenceId) =>
+      _fnv1a31('$occurrenceId|silence');
+
   @override
   bool operator ==(Object other) =>
       other is ScheduledDelivery &&

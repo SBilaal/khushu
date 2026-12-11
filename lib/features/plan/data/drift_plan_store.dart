@@ -7,6 +7,7 @@ import '../domain/check_in.dart';
 import '../domain/occurrence.dart';
 import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
+import '../domain/silence.dart';
 import '../domain/strict_lock.dart';
 
 /// Stores the plan, occurrence snapshots, deliveries, check-in events, and
@@ -94,6 +95,14 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
   ];
 
   @override
+  Future<List<SilenceWindowRecord>> silenceWindows() async => [
+    for (final row in await _db.select(_db.silenceWindows).get())
+      SilenceWindowRecord.fromJson(
+        jsonDecode(row.payload) as Map<String, Object?>,
+      ),
+  ];
+
+  @override
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
     List<String> removeSnapshotIds = const [],
@@ -103,7 +112,14 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
     List<String> markFollowUpOccurrenceIds = const [],
     List<StrictLockRecord> addStrictLocks = const [],
     List<int> removeStrictLockIds = const [],
+    List<SilenceWindowRecord> addSilenceWindows = const [],
+    List<int> removeSilenceWindowIds = const [],
   }) => _db.transaction(() async {
+    if (removeSilenceWindowIds.isNotEmpty) {
+      await (_db.delete(
+        _db.silenceWindows,
+      )..where((w) => w.id.isIn(removeSilenceWindowIds))).go();
+    }
     if (removeStrictLockIds.isNotEmpty) {
       await (_db.delete(
         _db.strictLocks,
@@ -174,6 +190,14 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
             ),
         ], mode: InsertMode.insertOrIgnore);
       }
+      batch.insertAllOnConflictUpdate(_db.silenceWindows, [
+        for (final w in addSilenceWindows)
+          SilenceWindowsCompanion.insert(
+            id: Value(w.id),
+            occurrenceId: w.occurrenceId,
+            payload: jsonEncode(w.toJson()),
+          ),
+      ]);
       batch.insertAllOnConflictUpdate(_db.strictLocks, [
         for (final l in addStrictLocks)
           StrictLocksCompanion.insert(
