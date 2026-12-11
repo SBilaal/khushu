@@ -7,6 +7,7 @@ import 'notification_wording.dart';
 import 'check_in.dart';
 import 'occurrence.dart';
 import 'prayer_action_plan.dart';
+import 'strict_lock.dart';
 
 /// Remembers the lock-screen wording chosen on this device.
 abstract interface class NotificationWordingRepository {
@@ -36,6 +37,9 @@ abstract interface class OccurrenceStore {
 
   Future<Set<String>> followUpOccurrenceIds();
 
+  /// Every Strict lock asked for and not since cancelled, past and future.
+  Future<List<StrictLockRecord>> strictLocks();
+
   /// Applies every change in one transaction.
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
@@ -44,6 +48,8 @@ abstract interface class OccurrenceStore {
     List<int> removeDeliveryIds = const [],
     List<CheckInEvent> addEvents = const [],
     List<String> markFollowUpOccurrenceIds = const [],
+    List<StrictLockRecord> addStrictLocks = const [],
+    List<int> removeStrictLockIds = const [],
   });
 }
 
@@ -231,4 +237,54 @@ enum BackgroundLimit {
   /// Autostart is off: once the app's process is gone, nothing starts it to
   /// show a reminder.
   autostartOff,
+}
+
+/// Strict was asked for while some requirements are [missing]. Nothing was
+/// saved or scheduled.
+final class StrictNotReady implements Exception {
+  const StrictNotReady(this.missing);
+
+  final Set<StrictRequirement> missing;
+
+  @override
+  String toString() => 'StrictNotReady(${missing.map((r) => r.name)})';
+}
+
+/// Android's Device Admin screen lock, used by Strict Arrival. Never knows
+/// or bypasses the device credential: the user unlocks as they always do.
+abstract interface class StrictLock {
+  /// Whether the user has turned Khushu' on as a Device Admin. Read live.
+  Future<bool> deviceAdminActive();
+
+  /// Opens Android's own screen where the user can turn Khushu' on as a
+  /// Device Admin. Returns once it is shown; read [deviceAdminActive] after.
+  Future<void> requestDeviceAdmin();
+
+  /// Turns Khushu' off as a Device Admin, so it can be uninstalled.
+  Future<void> removeDeviceAdmin();
+
+  /// Makes [locks] the phone's complete set of Strict locks: each is set
+  /// as an exact alarm, and any other lock it holds is cancelled. An empty
+  /// list cancels them all.
+  Future<void> scheduleLocks(List<StrictLockRequest> locks);
+
+  /// What the phone logged when locks came due, oldest first, since they
+  /// were last acknowledged. Reading removes nothing.
+  Future<List<StrictLockReport>> pendingAttempts();
+
+  /// Removes the attempts for lock [ids] from the phone's log, once they
+  /// are saved. Attempts logged since the read are kept.
+  Future<void> acknowledgeAttempts(List<int> ids);
+}
+
+/// The phone's [attempt] at lock [id].
+typedef StrictLockReport = ({int id, StrictLockAttempt attempt});
+
+/// A Strict lock the phone should make at [at].
+@immutable
+final class StrictLockRequest {
+  const StrictLockRequest({required this.id, required this.at});
+
+  final int id;
+  final DateTime at;
 }

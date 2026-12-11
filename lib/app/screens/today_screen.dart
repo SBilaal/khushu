@@ -14,6 +14,7 @@ import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
 import 'package:khushu/features/plan/presentation/arrival_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
+import 'package:khushu/features/plan/presentation/strict_arrival_screens.dart';
 import 'package:khushu/features/plan/presentation/plan_widgets.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
@@ -267,6 +268,17 @@ class _ScheduleState extends ConsumerState<_Schedule> {
                 : 'View plan',
             onAction: planStatus.isLoading ? null : () => _openPlan(status),
           ),
+        if (status != null && status.strictDisarmed) ...[
+          const SizedBox(height: KhushuSpacing.relatedGap),
+          _StrictDisarmedCard(
+            disarm: status.plan!.strictDisarm!,
+            onRepair: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const StrictRepairScreen(),
+              ),
+            ),
+          ),
+        ],
         ..._planNotes(context, planStatus),
         const SizedBox(height: KhushuSpacing.sectionGap),
         const KhushuSectionHeading(title: 'Today\'s rhythm'),
@@ -361,6 +373,12 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         ),
       ],
       data: (status) => [
+        if (status.strictArmed)
+          note(
+            'Strict Arrival is armed. The screen locks once at each '
+            'reminder.',
+            key: const Key('strict-armed'),
+          ),
         if (status.plan != null && status.notificationsAllowed)
           BackgroundLimitNote(limits: status.backgroundLimits),
         if (status.plan != null &&
@@ -435,6 +453,58 @@ class _RemindersOffCard extends StatelessWidget {
             ),
             onPressed: onTurnOn,
             child: const Text('Turn on notifications'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mockup `1j`'s entry on Today: Strict was disarmed and says why. Reminders
+/// still arrive, as Focused; nothing re-arms until the user does.
+class _StrictDisarmedCard extends StatelessWidget {
+  const _StrictDisarmedCard({required this.disarm, required this.onRepair});
+
+  final StrictDisarm disarm;
+  final VoidCallback onRepair;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.khushuType;
+    final colors = context.khushuColors;
+    return Container(
+      key: const Key('strict-disarmed'),
+      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+      decoration: BoxDecoration(
+        color: colors.focusSurface,
+        borderRadius: KhushuRadii.focus,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const KhushuEyebrow(
+            'Strict Arrival disarmed',
+            tone: KhushuEyebrowTone.focus,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            StrictDisarmCause.of(disarm).title,
+            style: type.titleSection.copyWith(color: colors.textOnFocus),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Your reminders still arrive, as Focused. The screen will not '
+            'lock until you arm Strict again.',
+            style: type.body.copyWith(color: colors.textOnFocusMuted),
+          ),
+          const SizedBox(height: KhushuSpacing.large),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.arrivalAction,
+              foregroundColor: colors.arrivalActionText,
+            ),
+            onPressed: onRepair,
+            child: const Text('Repair Strict Arrival'),
           ),
         ],
       ),

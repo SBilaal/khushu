@@ -9,6 +9,7 @@ import 'package:khushu/features/plan/data/drift_plan_store.dart';
 import 'package:khushu/features/plan/domain/check_in.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
+import 'package:khushu/features/plan/domain/strict_lock.dart';
 import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart';
 import 'package:khushu/features/schedule/data/drift_profile_repository.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
@@ -93,6 +94,95 @@ void main() {
     expect(stored.matches(snapshot.occurrence, profile), isTrue);
     expect(await reopened.deliveries(), [delivery]);
     expect(file.readAsStringSync(encoding: latin1), isNot(contains('Isha')));
+  });
+
+  test('a disarmed Strict plan survives reopening, and so does what was '
+      'missing or the lock failure', () async {
+    final strict =
+        PrayerActionPlan(
+          rules: plan.rules,
+          arming: plan.arming,
+          armedAt: plan.armedAt,
+          tier: InterventionTier.strict,
+        ).disarmStrict(
+          StrictDisarm(
+            at: DateTime.utc(2026, 11, 15, 9, 30),
+            missing: {
+              StrictRequirement.exactAlarms,
+              StrictRequirement.deviceAdmin,
+            },
+          ),
+        );
+    final first = open();
+    await DriftPlanStore(first).savePlan(strict);
+    await first.close();
+
+    final second = open();
+    expect(await DriftPlanStore(second).loadPlan(), strict);
+
+    // Disarmed by a lock that failed, with nothing missing.
+    final failed = strict.disarmStrict(
+      StrictDisarm(at: DateTime.utc(2026, 11, 16, 12), lockFailure: 'late'),
+    );
+    await DriftPlanStore(second).savePlan(failed);
+    await second.close();
+    final third = open();
+    addTearDown(third.close);
+    expect(await DriftPlanStore(third).loadPlan(), failed);
+  });
+
+  test('Strict lock records survive reopening, requested or attempted, '
+      'and can be removed', () async {
+    final requested = StrictLockRecord(
+      id: 7,
+      occurrenceId: snapshot.id,
+      at: snapshot.actionAt,
+    );
+    final attempted = StrictLockRecord(
+      id: 8,
+      occurrenceId: snapshot.id,
+      at: snapshot.actionAt.add(const Duration(days: 1)),
+      attempt: StrictLockAttempt(
+        attemptedAt: DateTime.utc(2026, 11, 16, 17, 52, 8),
+        outcome: StrictLockOutcome.failed,
+        reason: 'deviceAdminOff',
+      ),
+    );
+    final first = open();
+    await DriftPlanStore(first).apply(addStrictLocks: [requested, attempted]);
+    await first.close();
+
+    final second = open();
+    addTearDown(second.close);
+    final reopened = DriftPlanStore(second);
+    expect(
+      await reopened.strictLocks(),
+      unorderedEquals([requested, attempted]),
+    );
+    await reopened.apply(removeStrictLockIds: [7]);
+    expect(await reopened.strictLocks(), [attempted]);
+  });
+
+  test('a version 4 database keeps its plan and gains Strict lock '
+      'records', () async {
+    final v4 = open();
+    await DriftPlanStore(v4).savePlan(plan);
+    await v4.customStatement('DROP TABLE strict_locks');
+    await v4.customStatement('PRAGMA user_version = 4');
+    await v4.close();
+
+    final upgraded = open();
+    addTearDown(upgraded.close);
+    final store = DriftPlanStore(upgraded);
+    expect(await store.loadPlan(), plan);
+    expect(await store.strictLocks(), isEmpty);
+    final lock = StrictLockRecord(
+      id: 1,
+      occurrenceId: snapshot.id,
+      at: snapshot.actionAt,
+    );
+    await store.apply(addStrictLocks: [lock]);
+    expect(await store.strictLocks(), [lock]);
   });
 
   test('removing a plan and its work', () async {

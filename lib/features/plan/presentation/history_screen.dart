@@ -10,6 +10,7 @@ import '../../schedule/presentation/schedule_providers.dart';
 import '../../schedule/presentation/time_format.dart';
 import '../domain/check_in.dart';
 import '../domain/prayer_action_plan.dart';
+import '../domain/strict_lock.dart';
 import 'arrival_screen.dart';
 import 'late_check_in_screen.dart';
 import 'plan_providers.dart';
@@ -747,6 +748,16 @@ class _EntryDetail extends ConsumerWidget {
             '${snapshot.profile.settings.madhhab.label} Asr',
             style: meta,
           ),
+          // Last and quiet: detail for anyone who looks, not a headline.
+          if (entry.strictLock case final lock?
+              when !lock.at.isAfter(ref.watch(clockProvider)())) ...[
+            const SizedBox(height: KhushuSpacing.xSmall),
+            Text(
+              strictLockLine(lock, wall),
+              key: Key('strict-lock-${snapshot.id}'),
+              style: meta,
+            ),
+          ],
           if (entry.canRespond) ...[
             const SizedBox(height: KhushuSpacing.small),
             Align(
@@ -766,3 +777,26 @@ class _EntryDetail extends ConsumerWidget {
     );
   }
 }
+
+/// What is known about a Strict lock, kept short: asked for, then what the
+/// phone saw. Never claims a lock the phone did not see.
+String strictLockLine(StrictLockRecord lock, String Function(DateTime) wall) =>
+    switch (lock.attempt) {
+      null => 'Lock ${wall(lock.at)} · nothing recorded',
+      StrictLockAttempt(:final attemptedAt, :final outcome, :final reason) =>
+        switch (outcome) {
+          StrictLockOutcome.locked => 'Locked ${wall(attemptedAt)}',
+          StrictLockOutcome.alreadyLocked =>
+            'Lock ${wall(attemptedAt)} · already locked',
+          StrictLockOutcome.unconfirmed =>
+            'Lock ${wall(attemptedAt)} · not confirmed',
+          StrictLockOutcome.failed =>
+            'Lock failed ${wall(attemptedAt)} · ${switch (reason) {
+              'late' => 'too late',
+              'notPermitted' => 'refused',
+              'deviceAdminOff' => 'Device Admin off',
+              'notificationsOff' => 'notifications off',
+              _ => 'unknown',
+            }}',
+        },
+    };

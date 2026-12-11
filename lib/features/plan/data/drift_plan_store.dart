@@ -7,6 +7,7 @@ import '../domain/check_in.dart';
 import '../domain/occurrence.dart';
 import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
+import '../domain/strict_lock.dart';
 
 /// Stores the plan, occurrence snapshots, deliveries, check-in events, and
 /// follow-up markers in the encrypted local database.
@@ -75,6 +76,24 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
   };
 
   @override
+  Future<List<StrictLockRecord>> strictLocks() async => [
+    for (final row in await _db.select(_db.strictLocks).get())
+      StrictLockRecord(
+        id: row.id,
+        occurrenceId: row.occurrenceId,
+        at: DateTime.parse(row.at),
+        attempt: switch ((row.attemptedAt, row.outcome)) {
+          (final attemptedAt?, final outcome?) => StrictLockAttempt(
+            attemptedAt: DateTime.parse(attemptedAt),
+            outcome: StrictLockOutcome.values.byName(outcome),
+            reason: row.reason,
+          ),
+          _ => null,
+        },
+      ),
+  ];
+
+  @override
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
     List<String> removeSnapshotIds = const [],
@@ -82,7 +101,14 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
     List<int> removeDeliveryIds = const [],
     List<CheckInEvent> addEvents = const [],
     List<String> markFollowUpOccurrenceIds = const [],
+    List<StrictLockRecord> addStrictLocks = const [],
+    List<int> removeStrictLockIds = const [],
   }) => _db.transaction(() async {
+    if (removeStrictLockIds.isNotEmpty) {
+      await (_db.delete(
+        _db.strictLocks,
+      )..where((l) => l.id.isIn(removeStrictLockIds))).go();
+    }
     if (removeDeliveryIds.isNotEmpty) {
       await (_db.delete(
         _db.scheduledDeliveries,
@@ -148,6 +174,17 @@ final class DriftPlanStore implements ActionPlanRepository, OccurrenceStore {
             ),
         ], mode: InsertMode.insertOrIgnore);
       }
+      batch.insertAllOnConflictUpdate(_db.strictLocks, [
+        for (final l in addStrictLocks)
+          StrictLocksCompanion.insert(
+            id: Value(l.id),
+            occurrenceId: l.occurrenceId,
+            at: l.at.toIso8601String(),
+            attemptedAt: Value(l.attempt?.attemptedAt.toIso8601String()),
+            outcome: Value(l.attempt?.outcome.name),
+            reason: Value(l.attempt?.reason),
+          ),
+      ]);
       if (markFollowUpOccurrenceIds.isNotEmpty) {
         batch.insertAll(_db.occurrenceFollowUps, [
           for (final id in markFollowUpOccurrenceIds)

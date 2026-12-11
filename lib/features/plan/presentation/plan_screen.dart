@@ -8,12 +8,14 @@ import '../../../app/theme/khushu_typography.dart';
 import '../../../app/widgets/widgets.dart';
 import '../../schedule/domain/daily_schedule.dart';
 import '../../schedule/presentation/schedule_providers.dart';
+import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
 import 'completion_delay_screen.dart';
 import 'plan_providers.dart';
 import 'plan_widgets.dart';
 import 'prayer_time_screen.dart';
 import 'rule_format.dart';
+import 'strict_arrival_screens.dart';
 
 const planHeadline = 'Plan when to act.';
 
@@ -74,16 +76,57 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _save() => _run(
-    () => ref
-        .read(planCoordinatorProvider)
-        .arm(
-          rules: {for (final p in _selected) p: _rules[p]!},
-          arming: _arming,
-          completionDelayMinutes: _delay,
-          tier: _tier,
-        ),
-  );
+  Future<void> _arm(InterventionTier tier) => ref
+      .read(planCoordinatorProvider)
+      .arm(
+        rules: {for (final p in _selected) p: _rules[p]!},
+        arming: _arming,
+        completionDelayMinutes: _delay,
+        tier: tier,
+      );
+
+  Future<void> _save() async {
+    if (_tier != InterventionTier.strict) return _run(() => _arm(_tier));
+    final current = widget.current;
+    final alreadyArmed =
+        current?.tier == InterventionTier.strict &&
+        current?.strictDisarm == null;
+    if (alreadyArmed) {
+      // A change to an armed Strict plan saves at once, unless a
+      // requirement has gone; then the requirements are shown.
+      try {
+        await _arm(InterventionTier.strict);
+      } on StrictNotReady {
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => StrictRequirementsScreen(
+              arm: () => _arm(InterventionTier.strict),
+            ),
+          ),
+        );
+        return;
+      } catch (_) {
+        if (mounted) {
+          setState(
+            () => _error = 'Your plan could not be saved. Please try again.',
+          );
+        }
+        return;
+      }
+      ref.invalidate(planStatusProvider);
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    // Arming Strict is its own deliberate flow (`3d`–`3f`).
+    final choice = await Navigator.of(context).push<InterventionTier>(
+      MaterialPageRoute(
+        builder: (_) =>
+            StrictIntroScreen(arm: () => _arm(InterventionTier.strict)),
+      ),
+    );
+    if (choice != null && mounted) setState(() => _tier = choice);
+  }
 
   static String _tierSupport(InterventionTier tier, {required bool iPhone}) =>
       switch (tier) {
@@ -93,6 +136,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               ? 'A standard notification on iPhone. No full-screen takeover.'
               : 'Full screen where allowed, else a high-priority '
                     'notification.',
+        InterventionTier.strict =>
+          iPhone
+              ? 'Not available on iPhone.'
+              : 'Android only · locks the device at arrival.',
       };
 
   Future<void> _turnOff() =>
@@ -225,7 +272,12 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   const KhushuEyebrow('Arrival'),
                   const SizedBox(height: KhushuSpacing.small),
                   const Divider(height: 1),
-                  for (final tier in InterventionTier.values)
+                  // Strict is Android only; on iPhone it is listed, disabled.
+                  for (final tier in [
+                    InterventionTier.gentle,
+                    InterventionTier.focused,
+                    if (!iPhone) InterventionTier.strict,
+                  ])
                     _ArrivalOption(
                       title: tier.label,
                       support: _tierSupport(tier, iPhone: iPhone),
@@ -235,12 +287,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   if (_tier == InterventionTier.focused)
                     if (ref.watch(planStatusProvider).value case final status?)
                       FocusedCapabilityNote(status: status),
-                  _ArrivalOption(
-                    title: 'Strict',
-                    support: iPhone
-                        ? 'Needs Android Device Admin.'
-                        : 'Android only. Not available yet.',
-                  ),
+                  if (iPhone)
+                    _ArrivalOption(
+                      title: InterventionTier.strict.label,
+                      support: _tierSupport(
+                        InterventionTier.strict,
+                        iPhone: true,
+                      ),
+                    ),
                   if (_error != null) ...[
                     const SizedBox(height: KhushuSpacing.relatedGap),
                     Text(
@@ -360,8 +414,8 @@ class _PrayerRow extends StatelessWidget {
   }
 }
 
-/// One arrival presentation. Only Gentle exists until Focused (06) and
-/// Strict (07) are built, so the others are shown but cannot be chosen.
+/// One arrival presentation. One the platform cannot offer is shown but
+/// cannot be chosen.
 class _ArrivalOption extends StatelessWidget {
   const _ArrivalOption({
     required this.title,

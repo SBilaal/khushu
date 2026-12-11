@@ -7,6 +7,7 @@ import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/domain/occurrence_planner.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
+import 'package:khushu/features/plan/domain/strict_lock.dart';
 import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart';
 import 'package:khushu/features/schedule/data/iana_zone_converter.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
@@ -37,6 +38,7 @@ void main() {
   late InMemoryProfileRepository profiles;
   late InMemoryPlanStore store;
   late FakeReminderScheduler reminders;
+  late FakeStrictLock strict;
   late InMemoryNotificationWordingRepository wording;
   late DateTime now;
   late PrayerActionPlanCoordinator coordinator;
@@ -46,6 +48,7 @@ void main() {
     profiles = InMemoryProfileRepository(londonProfile());
     store = InMemoryPlanStore();
     reminders = FakeReminderScheduler();
+    strict = FakeStrictLock();
     wording = InMemoryNotificationWordingRepository();
     now = testNow; // 09:00 London time, Sunday 15 November 2026.
     ids = 0;
@@ -54,6 +57,7 @@ void main() {
       plans: store,
       occurrences: store,
       reminders: reminders,
+      strictLock: strict,
       wording: wording,
       planner: OccurrencePlanner(calculator: calculator, zones: zones),
       zones: zones,
@@ -723,6 +727,7 @@ void main() {
           plans: store,
           occurrences: store,
           reminders: reminders,
+          strictLock: strict,
           wording: wording,
           planner: OccurrencePlanner(calculator: calculator, zones: zones),
           zones: zones,
@@ -757,6 +762,7 @@ void main() {
         plans: store,
         occurrences: store,
         reminders: reminders,
+        strictLock: strict,
         wording: wording,
         planner: OccurrencePlanner(calculator: calculator, zones: zones),
         zones: zones,
@@ -951,6 +957,248 @@ void main() {
       reminders.fullScreen = true;
       status = await coordinator.rebuild();
       expect(status.fullScreenAllowed, isTrue);
+    });
+  });
+
+  group('Strict Arrival', () {
+    Future<PlanStatus> armStrict() => coordinator.arm(
+      rules: {Prayer.dhuhr: const OffsetRule(0)},
+      arming: ArmingPeriod.recurring,
+      completionDelayMinutes: 15,
+      tier: InterventionTier.strict,
+    );
+
+    test('Strict arms only when notifications, exact alarms and Device '
+        'Admin are all on, and never asks or saves on the way', () async {
+      reminders
+        ..allowed = false
+        ..exactAllowed = false;
+      strict.adminActive = false;
+
+      await expectLater(
+        armStrict(),
+        throwsA(
+          isA<StrictNotReady>().having((e) => e.missing, 'missing', {
+            StrictRequirement.notifications,
+            StrictRequirement.exactAlarms,
+            StrictRequirement.deviceAdmin,
+          }),
+        ),
+      );
+      expect(store.plan, isNull);
+      expect(reminders.pending, isEmpty);
+      expect(reminders.permissionRequests, 0);
+
+      reminders
+        ..allowed = true
+        ..exactAllowed = true;
+      await expectLater(
+        armStrict(),
+        throwsA(
+          isA<StrictNotReady>().having((e) => e.missing, 'missing', {
+            StrictRequirement.deviceAdmin,
+          }),
+        ),
+      );
+
+      strict.adminActive = true;
+      final status = await armStrict();
+      expect(status.plan!.tier, InterventionTier.strict);
+      expect(reminders.pending, isNotEmpty);
+    });
+
+    test('losing a requirement disarms Strict visibly: reminders carry on '
+        'as Focused, and only a deliberate arm brings Strict back', () async {
+      var status = await armStrict();
+      expect(status.plan!.strictDisarm, isNull);
+      // Armed Strict arrives like Focused (and adds the lock).
+      expect(reminders.pending.values.map((r) => r.presentation).toSet(), {
+        ReminderPresentation.takeover,
+      });
+
+      // Device Admin is switched off in system settings, Khushu' closed.
+      now = now.add(const Duration(minutes: 30));
+      strict.adminActive = false;
+      status = await coordinator.rebuild();
+
+      // Still the plan the user asked for, with when and why it disarmed.
+      expect(status.plan!.tier, InterventionTier.strict);
+      expect(status.plan!.strictDisarm?.at, now);
+      expect(status.plan!.strictDisarm?.missing, {
+        StrictRequirement.deviceAdmin,
+      });
+      expect(store.plan!.strictDisarm, status.plan!.strictDisarm);
+      // Reminders still arrive, as Focused.
+      expect(status.upcoming, isNotEmpty);
+      expect(reminders.pending.values.map((r) => r.presentation).toSet(), {
+        ReminderPresentation.takeover,
+      });
+
+      // Turning it back on does not re-arm Strict by itself.
+      strict.adminActive = true;
+      status = await coordinator.rebuild();
+      expect(status.plan!.strictDisarm, isNotNull);
+
+      // Arming again, deliberately, does.
+      status = await armStrict();
+      expect(status.plan!.strictDisarm, isNull);
+    });
+
+    List<DateTime> arrivalTimes() => [
+      for (final r in reminders.pending.values)
+        if (r.trigger == DeliveryTrigger.arrival) r.at,
+    ]..sort();
+
+    test('armed Strict asks the phone to lock at each arrival, and keeps a '
+        '"requested" record of each lock', () async {
+      await armStrict();
+
+      expect(strict.scheduled.values.toList()..sort(), arrivalTimes());
+      final records = await store.strictLocks();
+      expect(
+        {for (final r in records) r.id: r.at},
+        strict.scheduled,
+        reason: 'one record per lock asked for',
+      );
+      for (final record in records) {
+        expect(store.snapshotsById[record.occurrenceId]?.actionAt, record.at);
+        expect(record.attempt, isNull, reason: 'only requested so far');
+      }
+    });
+
+    test('Gentle, Focused and a disarmed Strict plan ask for no lock; '
+        'cancelled locks lose their record, past ones keep it', () async {
+      await coordinator.arm(
+        rules: {Prayer.dhuhr: const OffsetRule(0)},
+        arming: ArmingPeriod.recurring,
+        completionDelayMinutes: 15,
+        tier: InterventionTier.focused,
+      );
+      expect(strict.scheduled, isEmpty);
+      expect(await store.strictLocks(), isEmpty);
+
+      await armStrict();
+      final todaysLock = calculated(sunday, DailyTime.dhuhr);
+      expect(strict.scheduled.values, contains(todaysLock));
+
+      // Today's lock time passes; then Device Admin is turned off.
+      now = todaysLock.add(const Duration(minutes: 1));
+      strict.adminActive = false;
+      await coordinator.rebuild();
+
+      expect(strict.scheduled, isEmpty, reason: 'disarmed: no locks at all');
+      expect(
+        [for (final r in await store.strictLocks()) r.at],
+        [todaysLock],
+        reason:
+            'the past request stays as history; future ones were '
+            'cancelled before they were due, so they never happened',
+      );
+    });
+
+    group('what the phone saw', () {
+      late int todaysId;
+      late DateTime todaysLock;
+
+      setUp(() async {
+        await armStrict();
+        todaysLock = calculated(sunday, DailyTime.dhuhr);
+        todaysId = strict.scheduled.entries
+            .firstWhere((e) => e.value == todaysLock)
+            .key;
+      });
+
+      Future<StrictLockRecord> todaysRecord() async =>
+          (await store.strictLocks()).firstWhere((r) => r.id == todaysId);
+
+      test('an attempt is saved onto its request, then the phone forgets '
+          'it; a lock seen keeps Strict armed', () async {
+        final attemptedAt = todaysLock.add(const Duration(seconds: 2));
+        strict.attempt(todaysId, attemptedAt, StrictLockOutcome.locked);
+        now = todaysLock.add(const Duration(minutes: 5));
+
+        final status = await coordinator.rebuild();
+
+        expect(
+          (await todaysRecord()).attempt,
+          StrictLockAttempt(
+            attemptedAt: attemptedAt,
+            outcome: StrictLockOutcome.locked,
+          ),
+        );
+        expect(strict.log, isEmpty, reason: 'acknowledged once saved');
+        expect(status.plan!.strictDisarm, isNull);
+      });
+
+      test('an attempt that was saved but never acknowledged is read again '
+          'and saved once, not twice', () async {
+        strict
+          ..acknowledges = false
+          ..attempt(todaysId, todaysLock, StrictLockOutcome.alreadyLocked);
+        now = todaysLock.add(const Duration(minutes: 5));
+        await coordinator.rebuild();
+        final first = await store.strictLocks();
+
+        strict.acknowledges = true;
+        await coordinator.rebuild();
+
+        expect(await store.strictLocks(), first);
+        expect(strict.log, isEmpty);
+      });
+
+      test('a failed lock disarms Strict visibly, with the phone\'s reason, '
+          'and leaves no claim that it locked', () async {
+        strict.attempt(
+          todaysId,
+          todaysLock.add(const Duration(minutes: 4)),
+          StrictLockOutcome.failed,
+          'late',
+        );
+        now = todaysLock.add(const Duration(minutes: 10));
+
+        final status = await coordinator.rebuild();
+
+        expect(status.plan!.strictDisarm?.lockFailure, 'late');
+        expect(status.plan!.strictDisarm?.missing, isEmpty);
+        expect(strict.scheduled, isEmpty, reason: 'no further locks');
+        expect(status.upcoming, isNotEmpty, reason: 'reminders carry on');
+        expect(
+          (await todaysRecord()).attempt?.outcome,
+          StrictLockOutcome.failed,
+        );
+      });
+
+      test('a failure from before the user armed again does not disarm the '
+          'new arming', () async {
+        strict
+          ..acknowledges = false
+          ..attempt(todaysId, todaysLock, StrictLockOutcome.failed, 'late');
+        now = todaysLock.add(const Duration(minutes: 10));
+        expect((await coordinator.rebuild()).plan!.strictDisarm, isNotNull);
+
+        now = now.add(const Duration(minutes: 1));
+        final status = await armStrict();
+
+        expect(strict.log, isNotEmpty, reason: 'still unacknowledged');
+        expect(status.plan!.strictDisarm, isNull);
+        expect(strict.scheduled, isNotEmpty);
+      });
+
+      test(
+        '"lock not confirmed" is recorded as such and does not disarm',
+        () async {
+          strict.attempt(todaysId, todaysLock, StrictLockOutcome.unconfirmed);
+          now = todaysLock.add(const Duration(minutes: 5));
+
+          final status = await coordinator.rebuild();
+
+          expect(
+            (await todaysRecord()).attempt?.outcome,
+            StrictLockOutcome.unconfirmed,
+          );
+          expect(status.plan!.strictDisarm, isNull);
+        },
+      );
     });
   });
 }

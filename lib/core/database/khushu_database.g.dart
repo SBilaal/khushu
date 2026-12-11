@@ -1992,6 +1992,414 @@ class AppPreferencesCompanion extends UpdateCompanion<StoredAppPreference> {
   }
 }
 
+class $StrictLocksTable extends StrictLocks
+    with TableInfo<$StrictLocksTable, StoredStrictLock> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StrictLocksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _occurrenceIdMeta = const VerificationMeta(
+    'occurrenceId',
+  );
+  @override
+  late final GeneratedColumn<String> occurrenceId = GeneratedColumn<String>(
+    'occurrence_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<String> at = GeneratedColumn<String>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _attemptedAtMeta = const VerificationMeta(
+    'attemptedAt',
+  );
+  @override
+  late final GeneratedColumn<String> attemptedAt = GeneratedColumn<String>(
+    'attempted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _outcomeMeta = const VerificationMeta(
+    'outcome',
+  );
+  @override
+  late final GeneratedColumn<String> outcome = GeneratedColumn<String>(
+    'outcome',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    occurrenceId,
+    at,
+    attemptedAt,
+    outcome,
+    reason,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'strict_locks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StoredStrictLock> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('occurrence_id')) {
+      context.handle(
+        _occurrenceIdMeta,
+        occurrenceId.isAcceptableOrUnknown(
+          data['occurrence_id']!,
+          _occurrenceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_occurrenceIdMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('attempted_at')) {
+      context.handle(
+        _attemptedAtMeta,
+        attemptedAt.isAcceptableOrUnknown(
+          data['attempted_at']!,
+          _attemptedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('outcome')) {
+      context.handle(
+        _outcomeMeta,
+        outcome.isAcceptableOrUnknown(data['outcome']!, _outcomeMeta),
+      );
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StoredStrictLock map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StoredStrictLock(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      occurrenceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}occurrence_id'],
+      )!,
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}at'],
+      )!,
+      attemptedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attempted_at'],
+      ),
+      outcome: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outcome'],
+      ),
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      ),
+    );
+  }
+
+  @override
+  $StrictLocksTable createAlias(String alias) {
+    return $StrictLocksTable(attachedDatabase, alias);
+  }
+}
+
+class StoredStrictLock extends DataClass
+    implements Insertable<StoredStrictLock> {
+  /// The arrival delivery's id.
+  final int id;
+  final String occurrenceId;
+
+  /// ISO-8601 UTC.
+  final String at;
+
+  /// ISO-8601 UTC; null until the phone reports an attempt.
+  final String? attemptedAt;
+  final String? outcome;
+  final String? reason;
+  const StoredStrictLock({
+    required this.id,
+    required this.occurrenceId,
+    required this.at,
+    this.attemptedAt,
+    this.outcome,
+    this.reason,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['occurrence_id'] = Variable<String>(occurrenceId);
+    map['at'] = Variable<String>(at);
+    if (!nullToAbsent || attemptedAt != null) {
+      map['attempted_at'] = Variable<String>(attemptedAt);
+    }
+    if (!nullToAbsent || outcome != null) {
+      map['outcome'] = Variable<String>(outcome);
+    }
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
+    }
+    return map;
+  }
+
+  StrictLocksCompanion toCompanion(bool nullToAbsent) {
+    return StrictLocksCompanion(
+      id: Value(id),
+      occurrenceId: Value(occurrenceId),
+      at: Value(at),
+      attemptedAt: attemptedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attemptedAt),
+      outcome: outcome == null && nullToAbsent
+          ? const Value.absent()
+          : Value(outcome),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
+    );
+  }
+
+  factory StoredStrictLock.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StoredStrictLock(
+      id: serializer.fromJson<int>(json['id']),
+      occurrenceId: serializer.fromJson<String>(json['occurrenceId']),
+      at: serializer.fromJson<String>(json['at']),
+      attemptedAt: serializer.fromJson<String?>(json['attemptedAt']),
+      outcome: serializer.fromJson<String?>(json['outcome']),
+      reason: serializer.fromJson<String?>(json['reason']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'occurrenceId': serializer.toJson<String>(occurrenceId),
+      'at': serializer.toJson<String>(at),
+      'attemptedAt': serializer.toJson<String?>(attemptedAt),
+      'outcome': serializer.toJson<String?>(outcome),
+      'reason': serializer.toJson<String?>(reason),
+    };
+  }
+
+  StoredStrictLock copyWith({
+    int? id,
+    String? occurrenceId,
+    String? at,
+    Value<String?> attemptedAt = const Value.absent(),
+    Value<String?> outcome = const Value.absent(),
+    Value<String?> reason = const Value.absent(),
+  }) => StoredStrictLock(
+    id: id ?? this.id,
+    occurrenceId: occurrenceId ?? this.occurrenceId,
+    at: at ?? this.at,
+    attemptedAt: attemptedAt.present ? attemptedAt.value : this.attemptedAt,
+    outcome: outcome.present ? outcome.value : this.outcome,
+    reason: reason.present ? reason.value : this.reason,
+  );
+  StoredStrictLock copyWithCompanion(StrictLocksCompanion data) {
+    return StoredStrictLock(
+      id: data.id.present ? data.id.value : this.id,
+      occurrenceId: data.occurrenceId.present
+          ? data.occurrenceId.value
+          : this.occurrenceId,
+      at: data.at.present ? data.at.value : this.at,
+      attemptedAt: data.attemptedAt.present
+          ? data.attemptedAt.value
+          : this.attemptedAt,
+      outcome: data.outcome.present ? data.outcome.value : this.outcome,
+      reason: data.reason.present ? data.reason.value : this.reason,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StoredStrictLock(')
+          ..write('id: $id, ')
+          ..write('occurrenceId: $occurrenceId, ')
+          ..write('at: $at, ')
+          ..write('attemptedAt: $attemptedAt, ')
+          ..write('outcome: $outcome, ')
+          ..write('reason: $reason')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, occurrenceId, at, attemptedAt, outcome, reason);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StoredStrictLock &&
+          other.id == this.id &&
+          other.occurrenceId == this.occurrenceId &&
+          other.at == this.at &&
+          other.attemptedAt == this.attemptedAt &&
+          other.outcome == this.outcome &&
+          other.reason == this.reason);
+}
+
+class StrictLocksCompanion extends UpdateCompanion<StoredStrictLock> {
+  final Value<int> id;
+  final Value<String> occurrenceId;
+  final Value<String> at;
+  final Value<String?> attemptedAt;
+  final Value<String?> outcome;
+  final Value<String?> reason;
+  const StrictLocksCompanion({
+    this.id = const Value.absent(),
+    this.occurrenceId = const Value.absent(),
+    this.at = const Value.absent(),
+    this.attemptedAt = const Value.absent(),
+    this.outcome = const Value.absent(),
+    this.reason = const Value.absent(),
+  });
+  StrictLocksCompanion.insert({
+    this.id = const Value.absent(),
+    required String occurrenceId,
+    required String at,
+    this.attemptedAt = const Value.absent(),
+    this.outcome = const Value.absent(),
+    this.reason = const Value.absent(),
+  }) : occurrenceId = Value(occurrenceId),
+       at = Value(at);
+  static Insertable<StoredStrictLock> custom({
+    Expression<int>? id,
+    Expression<String>? occurrenceId,
+    Expression<String>? at,
+    Expression<String>? attemptedAt,
+    Expression<String>? outcome,
+    Expression<String>? reason,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (occurrenceId != null) 'occurrence_id': occurrenceId,
+      if (at != null) 'at': at,
+      if (attemptedAt != null) 'attempted_at': attemptedAt,
+      if (outcome != null) 'outcome': outcome,
+      if (reason != null) 'reason': reason,
+    });
+  }
+
+  StrictLocksCompanion copyWith({
+    Value<int>? id,
+    Value<String>? occurrenceId,
+    Value<String>? at,
+    Value<String?>? attemptedAt,
+    Value<String?>? outcome,
+    Value<String?>? reason,
+  }) {
+    return StrictLocksCompanion(
+      id: id ?? this.id,
+      occurrenceId: occurrenceId ?? this.occurrenceId,
+      at: at ?? this.at,
+      attemptedAt: attemptedAt ?? this.attemptedAt,
+      outcome: outcome ?? this.outcome,
+      reason: reason ?? this.reason,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (occurrenceId.present) {
+      map['occurrence_id'] = Variable<String>(occurrenceId.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<String>(at.value);
+    }
+    if (attemptedAt.present) {
+      map['attempted_at'] = Variable<String>(attemptedAt.value);
+    }
+    if (outcome.present) {
+      map['outcome'] = Variable<String>(outcome.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StrictLocksCompanion(')
+          ..write('id: $id, ')
+          ..write('occurrenceId: $occurrenceId, ')
+          ..write('at: $at, ')
+          ..write('attemptedAt: $attemptedAt, ')
+          ..write('outcome: $outcome, ')
+          ..write('reason: $reason')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$KhushuDatabase extends GeneratedDatabase {
   _$KhushuDatabase(QueryExecutor e) : super(e);
   $KhushuDatabaseManager get managers => $KhushuDatabaseManager(this);
@@ -2006,6 +2414,7 @@ abstract class _$KhushuDatabase extends GeneratedDatabase {
   late final $OccurrenceFollowUpsTable occurrenceFollowUps =
       $OccurrenceFollowUpsTable(this);
   late final $AppPreferencesTable appPreferences = $AppPreferencesTable(this);
+  late final $StrictLocksTable strictLocks = $StrictLocksTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2018,6 +2427,7 @@ abstract class _$KhushuDatabase extends GeneratedDatabase {
     checkInEvents,
     occurrenceFollowUps,
     appPreferences,
+    strictLocks,
   ];
 }
 
@@ -3360,6 +3770,236 @@ typedef $$AppPreferencesTableProcessedTableManager =
       StoredAppPreference,
       PrefetchHooks Function()
     >;
+typedef $$StrictLocksTableCreateCompanionBuilder =
+    StrictLocksCompanion Function({
+      Value<int> id,
+      required String occurrenceId,
+      required String at,
+      Value<String?> attemptedAt,
+      Value<String?> outcome,
+      Value<String?> reason,
+    });
+typedef $$StrictLocksTableUpdateCompanionBuilder =
+    StrictLocksCompanion Function({
+      Value<int> id,
+      Value<String> occurrenceId,
+      Value<String> at,
+      Value<String?> attemptedAt,
+      Value<String?> outcome,
+      Value<String?> reason,
+    });
+
+class $$StrictLocksTableFilterComposer
+    extends Composer<_$KhushuDatabase, $StrictLocksTable> {
+  $$StrictLocksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get attemptedAt => $composableBuilder(
+    column: $table.attemptedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$StrictLocksTableOrderingComposer
+    extends Composer<_$KhushuDatabase, $StrictLocksTable> {
+  $$StrictLocksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get attemptedAt => $composableBuilder(
+    column: $table.attemptedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outcome => $composableBuilder(
+    column: $table.outcome,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$StrictLocksTableAnnotationComposer
+    extends Composer<_$KhushuDatabase, $StrictLocksTable> {
+  $$StrictLocksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get occurrenceId => $composableBuilder(
+    column: $table.occurrenceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get attemptedAt => $composableBuilder(
+    column: $table.attemptedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get outcome =>
+      $composableBuilder(column: $table.outcome, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+}
+
+class $$StrictLocksTableTableManager
+    extends
+        RootTableManager<
+          _$KhushuDatabase,
+          $StrictLocksTable,
+          StoredStrictLock,
+          $$StrictLocksTableFilterComposer,
+          $$StrictLocksTableOrderingComposer,
+          $$StrictLocksTableAnnotationComposer,
+          $$StrictLocksTableCreateCompanionBuilder,
+          $$StrictLocksTableUpdateCompanionBuilder,
+          (
+            StoredStrictLock,
+            BaseReferences<
+              _$KhushuDatabase,
+              $StrictLocksTable,
+              StoredStrictLock
+            >,
+          ),
+          StoredStrictLock,
+          PrefetchHooks Function()
+        > {
+  $$StrictLocksTableTableManager(_$KhushuDatabase db, $StrictLocksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StrictLocksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StrictLocksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StrictLocksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> occurrenceId = const Value.absent(),
+                Value<String> at = const Value.absent(),
+                Value<String?> attemptedAt = const Value.absent(),
+                Value<String?> outcome = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+              }) => StrictLocksCompanion(
+                id: id,
+                occurrenceId: occurrenceId,
+                at: at,
+                attemptedAt: attemptedAt,
+                outcome: outcome,
+                reason: reason,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String occurrenceId,
+                required String at,
+                Value<String?> attemptedAt = const Value.absent(),
+                Value<String?> outcome = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+              }) => StrictLocksCompanion.insert(
+                id: id,
+                occurrenceId: occurrenceId,
+                at: at,
+                attemptedAt: attemptedAt,
+                outcome: outcome,
+                reason: reason,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$StrictLocksTable, StoredStrictLock>(table),
+                  BaseReferences<
+                    _$KhushuDatabase,
+                    $StrictLocksTable,
+                    StoredStrictLock
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$StrictLocksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$KhushuDatabase,
+      $StrictLocksTable,
+      StoredStrictLock,
+      $$StrictLocksTableFilterComposer,
+      $$StrictLocksTableOrderingComposer,
+      $$StrictLocksTableAnnotationComposer,
+      $$StrictLocksTableCreateCompanionBuilder,
+      $$StrictLocksTableUpdateCompanionBuilder,
+      (
+        StoredStrictLock,
+        BaseReferences<_$KhushuDatabase, $StrictLocksTable, StoredStrictLock>,
+      ),
+      StoredStrictLock,
+      PrefetchHooks Function()
+    >;
 
 class $KhushuDatabaseManager {
   final _$KhushuDatabase _db;
@@ -3378,4 +4018,6 @@ class $KhushuDatabaseManager {
       $$OccurrenceFollowUpsTableTableManager(_db, _db.occurrenceFollowUps);
   $$AppPreferencesTableTableManager get appPreferences =>
       $$AppPreferencesTableTableManager(_db, _db.appPreferences);
+  $$StrictLocksTableTableManager get strictLocks =>
+      $$StrictLocksTableTableManager(_db, _db.strictLocks);
 }

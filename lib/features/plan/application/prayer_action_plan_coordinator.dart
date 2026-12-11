@@ -7,6 +7,7 @@ import '../domain/occurrence.dart';
 import '../domain/occurrence_planner.dart';
 import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
+import '../domain/strict_lock.dart';
 
 /// An upcoming reminder and the occurrence it belongs to.
 typedef UpcomingReminder = ({
@@ -24,6 +25,7 @@ final class PlanStatus {
     this.fullScreenAllowed = false,
     this.wording = NotificationWording.detailed,
     this.backgroundLimits = const {},
+    this.deviceAdminActive = false,
   });
 
   /// Null when no plan is armed.
@@ -44,6 +46,25 @@ final class PlanStatus {
   /// Maker restrictions that can hold or drop reminders on this phone.
   final Set<BackgroundLimit> backgroundLimits;
 
+  /// Whether Khushu' is a Device Admin on this phone, read live.
+  final bool deviceAdminActive;
+
+  /// The Strict requirements this phone does not meet, as read with this
+  /// status.
+  Set<StrictRequirement> get strictMissing => {
+    if (!notificationsAllowed) StrictRequirement.notifications,
+    if (!exactTimingAllowed) StrictRequirement.exactAlarms,
+    if (!deviceAdminActive) StrictRequirement.deviceAdmin,
+  };
+
+  /// The plan asks for Strict and it is locking.
+  bool get strictArmed =>
+      plan?.tier == InterventionTier.strict && plan?.strictDisarm == null;
+
+  /// The plan asks for Strict, but it was disarmed and needs repair.
+  bool get strictDisarmed =>
+      plan?.tier == InterventionTier.strict && plan?.strictDisarm != null;
+
   /// An armed "next prayer" or "today" plan with nothing left to remind.
   bool get finished => plan != null && upcoming.isEmpty;
 }
@@ -58,6 +79,7 @@ final class PrayerActionPlanCoordinator {
     required ActionPlanRepository plans,
     required OccurrenceStore occurrences,
     required ReminderScheduler reminders,
+    required StrictLock strictLock,
     required NotificationWordingRepository wording,
     required OccurrencePlanner planner,
     required ZoneConverter zones,
@@ -67,6 +89,7 @@ final class PrayerActionPlanCoordinator {
        _plans = plans,
        _occurrences = occurrences,
        _reminders = reminders,
+       _strictLock = strictLock,
        _wordingRepository = wording,
        _planner = planner,
        _zones = zones,
@@ -82,6 +105,7 @@ final class PrayerActionPlanCoordinator {
   final ActionPlanRepository _plans;
   final OccurrenceStore _occurrences;
   final ReminderScheduler _reminders;
+  final StrictLock _strictLock;
   final NotificationWordingRepository _wordingRepository;
   final OccurrencePlanner _planner;
   final ZoneConverter _zones;
@@ -103,12 +127,20 @@ final class PrayerActionPlanCoordinator {
 
   /// Arms a plan with [rules], replacing any current one, and schedules its
   /// reminders. Asks for notification permission if needed.
+  ///
+  /// Strict is fail-closed: unless every [StrictRequirement] is met right
+  /// now, it throws [StrictNotReady] before saving, scheduling or asking
+  /// anything, so the current plan stays exactly as it was.
   Future<PlanStatus> arm({
     required Map<Prayer, PrayerCustomRule> rules,
     required ArmingPeriod arming,
     required int completionDelayMinutes,
     InterventionTier tier = InterventionTier.gentle,
   }) => _serially(() async {
+    if (tier == InterventionTier.strict) {
+      final missing = await missingStrictRequirements();
+      if (missing.isNotEmpty) throw StrictNotReady(missing);
+    }
     final previous = await _plans.loadPlan();
     await _plans.savePlan(
       PrayerActionPlan(
@@ -126,6 +158,28 @@ final class PrayerActionPlanCoordinator {
     return _rebuild();
   });
 
+  /// Arms the saved plan again, unchanged except for [tier]: a deliberate
+  /// re-arm of a disarmed Strict plan, or stepping down to Focused. Strict
+  /// is refused, with nothing saved, unless every requirement is met.
+  Future<PlanStatus> changeTier(InterventionTier tier) async {
+    final plan = await _plans.loadPlan();
+    if (plan == null) throw StateError('No plan to change.');
+    return arm(
+      rules: plan.rules,
+      arming: plan.arming,
+      completionDelayMinutes: plan.completionDelayMinutes,
+      tier: tier,
+    );
+  }
+
+  /// The Strict requirements this phone does not meet right now.
+  Future<Set<StrictRequirement>> missingStrictRequirements() async => {
+    if (!await _reminders.notificationsAllowed())
+      StrictRequirement.notifications,
+    if (!await _reminders.exactTimingAllowed()) StrictRequirement.exactAlarms,
+    if (!await _strictLock.deviceAdminActive()) StrictRequirement.deviceAdmin,
+  };
+
   /// Turns the plan off and cancels its reminders.
   Future<PlanStatus> disarm() => _serially(() async {
     await _plans.clearPlan();
@@ -142,12 +196,20 @@ final class PrayerActionPlanCoordinator {
 
   Future<PlanStatus> _rebuild() async {
     final now = _now;
-    final plan = await _plans.loadPlan();
+    // What the phone saw when locks came due. Read before anything else, so
+    // a failed lock disarms Strict in this same rebuild.
+    final lockReports = await _strictLock.pendingAttempts();
+    final plan = await _disarmStrictIfUnready(
+      await _plans.loadPlan(),
+      now,
+      lockReports,
+    );
     final profile = await _profiles.load();
     final snapshots = await _occurrences.snapshots();
     final deliveries = await _occurrences.deliveries();
     final events = await _occurrences.events();
     final followUpIds = await _occurrences.followUpOccurrenceIds();
+    final storedLocks = await _occurrences.strictLocks();
     final wording = await _wordingRepository.load();
 
     final snapshotsById = <String, OccurrenceSnapshot>{
@@ -265,6 +327,34 @@ final class PrayerActionPlanCoordinator {
         _request(item.delivery, item.occurrence, plan, wording),
     ]);
 
+    // Only an armed Strict plan locks, and only at an arrival. The full set
+    // goes to the phone each time, so anything no longer wanted is dropped.
+    final locks = [
+      if (plan?.tier == InterventionTier.strict && plan?.strictDisarm == null)
+        for (final item in wanted)
+          if (item.delivery.trigger == DeliveryTrigger.arrival)
+            (occurrenceId: item.occurrence.id, delivery: item.delivery),
+    ];
+    await _strictLock.scheduleLocks([
+      for (final l in locks)
+        StrictLockRequest(id: l.delivery.id, at: l.delivery.at),
+    ]);
+    final lockIds = {for (final l in locks) l.delivery.id};
+    final attemptsById = {for (final r in lockReports) r.id: r.attempt};
+    final lockRecords = [
+      for (final r in storedLocks)
+        if (attemptsById[r.id] case final attempt? when attempt != r.attempt)
+          StrictLockRecord(
+            id: r.id,
+            occurrenceId: r.occurrenceId,
+            at: r.at,
+            attempt: attempt,
+          )
+        else
+          r,
+    ];
+    final recordedLockIds = {for (final r in storedLocks) r.id};
+
     final keptIds = {for (final s in keepSnapshots) s.id};
     await _occurrences.apply(
       addSnapshots: addSnapshots,
@@ -283,7 +373,30 @@ final class PrayerActionPlanCoordinator {
           if (!deliveries.any((existing) => existing.id == d.id)) d,
       ],
       removeDeliveryIds: [for (final d in stale) d.id],
+      addStrictLocks: [
+        // Attempts the phone reported, saved onto their requests. Saving
+        // the same attempt twice changes nothing.
+        for (final r in lockRecords)
+          if (!storedLocks.contains(r)) r,
+        for (final l in locks)
+          if (!recordedLockIds.contains(l.delivery.id))
+            StrictLockRecord(
+              id: l.delivery.id,
+              occurrenceId: l.occurrenceId,
+              at: l.delivery.at,
+            ),
+      ],
+      // A lock cancelled before it was due never happened, so its record
+      // goes. Past or attempted ones stay as history.
+      removeStrictLockIds: [
+        for (final r in lockRecords)
+          if (!lockIds.contains(r.id) && r.at.isAfter(now) && r.attempt == null)
+            r.id,
+      ],
     );
+    // Only now that they are saved may the phone forget them. If the app
+    // dies before this, they are read and saved again next time.
+    await _strictLock.acknowledgeAttempts([for (final r in lockReports) r.id]);
 
     return PlanStatus(
       plan: plan,
@@ -293,7 +406,44 @@ final class PrayerActionPlanCoordinator {
       fullScreenAllowed: await _reminders.fullScreenAllowed(),
       wording: wording,
       backgroundLimits: await _reminders.backgroundLimits(),
+      deviceAdminActive: await _strictLock.deviceAdminActive(),
     );
+  }
+
+  /// Fail-closed: an armed Strict plan that has lost a requirement, or
+  /// whose lock failed on the phone since it was armed, is disarmed and
+  /// saved that way, recording when and why. It never re-arms by itself.
+  Future<PrayerActionPlan?> _disarmStrictIfUnready(
+    PrayerActionPlan? plan,
+    DateTime now,
+    List<StrictLockReport> lockReports,
+  ) async {
+    if (plan == null ||
+        plan.tier != InterventionTier.strict ||
+        plan.strictDisarm != null) {
+      return plan;
+    }
+    final missing = await missingStrictRequirements();
+    // A failure from before the user last armed was already answered.
+    final failure = lockReports
+        .where(
+          (r) =>
+              r.attempt.outcome == StrictLockOutcome.failed &&
+              !r.attempt.attemptedAt.isBefore(plan.armedAt),
+        )
+        .lastOrNull;
+    if (missing.isEmpty && failure == null) return plan;
+    final disarmed = plan.disarmStrict(
+      StrictDisarm(
+        at: now,
+        missing: missing,
+        lockFailure: failure == null
+            ? null
+            : (failure.attempt.reason ?? 'unknown'),
+      ),
+    );
+    await _plans.savePlan(disarmed);
+    return disarmed;
   }
 
   /// Dispatches an arrival action from a notification or arrival screen.
@@ -713,6 +863,7 @@ final class PrayerActionPlanCoordinator {
       followUpUsedIds: followUpIds,
       now: now,
       referenceDate: referenceDate,
+      strictLocks: await _occurrences.strictLocks(),
     );
   }
 
@@ -752,11 +903,14 @@ final class PrayerActionPlanCoordinator {
       title: title,
       body: body,
       actions: discreet ? const [] : delivery.trigger.actions,
+      // Strict arrives as Focused does, armed or disarmed; arming only
+      // adds the lock.
       presentation: switch (plan?.tier) {
-        InterventionTier.focused
+        InterventionTier.focused || InterventionTier.strict
             when delivery.trigger == DeliveryTrigger.arrival && !discreet =>
           ReminderPresentation.takeover,
-        InterventionTier.focused => ReminderPresentation.priority,
+        InterventionTier.focused ||
+        InterventionTier.strict => ReminderPresentation.priority,
         _ => ReminderPresentation.standard,
       },
     );

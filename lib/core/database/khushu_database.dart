@@ -85,6 +85,26 @@ class OccurrenceFollowUps extends Table {
   Set<Column<Object>> get primaryKey => {occurrenceId};
 }
 
+/// Strict Arrival locks asked of the phone, kept past their time as
+/// history, with what the phone reported about each attempt.
+@DataClassName('StoredStrictLock')
+class StrictLocks extends Table {
+  /// The arrival delivery's id.
+  IntColumn get id => integer()();
+  TextColumn get occurrenceId => text()();
+
+  /// ISO-8601 UTC.
+  TextColumn get at => text()();
+
+  /// ISO-8601 UTC; null until the phone reports an attempt.
+  TextColumn get attemptedAt => text().nullable()();
+  TextColumn get outcome => text().nullable()();
+  TextColumn get reason => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// Small device-local app preferences, one row per key (for example the
 /// chosen appearance). Values are plain strings owned by their repository.
 @DataClassName('StoredAppPreference')
@@ -107,6 +127,7 @@ class AppPreferences extends Table {
     CheckInEvents,
     OccurrenceFollowUps,
     AppPreferences,
+    StrictLocks,
   ],
 )
 class KhushuDatabase extends _$KhushuDatabase {
@@ -116,7 +137,7 @@ class KhushuDatabase extends _$KhushuDatabase {
   static const activePlanId = 1;
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -132,6 +153,9 @@ class KhushuDatabase extends _$KhushuDatabase {
       }
       if (from < 4) {
         await m.createTable(appPreferences);
+      }
+      if (from < 5) {
+        await m.createTable(strictLocks);
       }
     },
   );

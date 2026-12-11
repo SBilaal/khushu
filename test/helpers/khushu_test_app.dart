@@ -62,6 +62,7 @@ Widget khushuTestApp({
   CityDirectory? directory,
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
+  FakeStrictLock? strictLock,
   AppearanceRepository? appearance,
   NotificationWordingRepository? wording,
   DateTime? now,
@@ -83,6 +84,10 @@ Widget khushuTestApp({
       reminderSchedulerProvider.overrideWithValue(
         reminders ?? FakeReminderScheduler(),
       ),
+      strictLockProvider.overrideWithValue(
+        // A fresh phone: Khushu' is not a Device Admin until the user says so.
+        strictLock ?? (FakeStrictLock()..adminActive = false),
+      ),
       appearanceRepositoryProvider.overrideWithValue(
         appearance ?? InMemoryAppearanceRepository(),
       ),
@@ -100,6 +105,7 @@ Future<void> pumpKhushu(
   PrayerTimesProfileRepository? repository,
   InMemoryPlanStore? planStore,
   FakeReminderScheduler? reminders,
+  FakeStrictLock? strictLock,
   AppearanceRepository? appearance,
   NotificationWordingRepository? wording,
   DateTime? now,
@@ -111,6 +117,7 @@ Future<void> pumpKhushu(
       repository: repository,
       planStore: planStore,
       reminders: reminders,
+      strictLock: strictLock,
       appearance: appearance,
       wording: wording,
       now: now,

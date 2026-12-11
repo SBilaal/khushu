@@ -285,14 +285,17 @@ void main() {
     await tapVisible(tester, find.text('Use calculated start'));
     expect(await ruleShown(tester, Prayer.maghrib), 'At start');
 
-    // Only Gentle can be chosen until Focused and Strict exist.
+    // On Android every arrival style can be chosen, Strict included.
     await tester.scrollUntilVisible(
       find.text('Strict'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    // Only Strict is still to come (ticket 07).
-    expect(find.textContaining('Not available yet'), findsOneWidget);
+    expect(
+      find.text('Android only · locks the device at arrival.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Not available yet'), findsNothing);
 
     await tapVisible(tester, find.byKey(const Key('completion-delay-row')));
     expect(find.text(completionDelayHeadline), findsOneWidget);
