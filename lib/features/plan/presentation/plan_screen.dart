@@ -138,7 +138,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     'notification.',
         InterventionTier.strict =>
           iPhone
-              ? 'Needs Android Device Admin.'
+              ? 'Not available on iPhone.'
               : 'Android only · locks the device at arrival.',
       };
 

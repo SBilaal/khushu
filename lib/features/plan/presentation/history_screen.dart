@@ -733,15 +733,6 @@ class _EntryDetail extends ConsumerWidget {
               style: meta,
             ),
           ],
-          if (entry.strictLock case final lock?
-              when !lock.at.isAfter(ref.watch(clockProvider)())) ...[
-            const SizedBox(height: KhushuSpacing.xSmall),
-            Text(
-              strictLockLine(lock, wall),
-              key: Key('strict-lock-${snapshot.id}'),
-              style: meta,
-            ),
-          ],
           if (entry.prayedEvent case final prayed?) ...[
             const SizedBox(height: KhushuSpacing.xSmall),
             Text(
@@ -757,6 +748,16 @@ class _EntryDetail extends ConsumerWidget {
             '${snapshot.profile.settings.madhhab.label} Asr',
             style: meta,
           ),
+          // Last and quiet: detail for anyone who looks, not a headline.
+          if (entry.strictLock case final lock?
+              when !lock.at.isAfter(ref.watch(clockProvider)())) ...[
+            const SizedBox(height: KhushuSpacing.xSmall),
+            Text(
+              strictLockLine(lock, wall),
+              key: Key('strict-lock-${snapshot.id}'),
+              style: meta,
+            ),
+          ],
           if (entry.canRespond) ...[
             const SizedBox(height: KhushuSpacing.small),
             Align(
@@ -777,36 +778,25 @@ class _EntryDetail extends ConsumerWidget {
   }
 }
 
-/// What is known about a Strict lock, in the order it became known: asked
-/// for, then what the phone saw. Never claims a lock the phone did not see.
+/// What is known about a Strict lock, kept short: asked for, then what the
+/// phone saw. Never claims a lock the phone did not see.
 String strictLockLine(StrictLockRecord lock, String Function(DateTime) wall) =>
     switch (lock.attempt) {
-      null => 'Lock requested ${wall(lock.at)} · nothing recorded',
-      StrictLockAttempt(
-        outcome: StrictLockOutcome.locked,
-        :final attemptedAt,
-      ) =>
-        'Locked ${wall(attemptedAt)}',
-      StrictLockAttempt(
-        outcome: StrictLockOutcome.alreadyLocked,
-        :final attemptedAt,
-      ) =>
-        'Lock ${wall(attemptedAt)} · phone was already locked',
-      StrictLockAttempt(
-        outcome: StrictLockOutcome.unconfirmed,
-        :final attemptedAt,
-      ) =>
-        'Lock ${wall(attemptedAt)} · not confirmed',
-      StrictLockAttempt(
-        outcome: StrictLockOutcome.failed,
-        :final attemptedAt,
-        :final reason,
-      ) =>
-        'Lock failed ${wall(attemptedAt)} · ${switch (reason) {
-          'late' => 'came too late',
-          'notPermitted' => 'phone refused',
-          'deviceAdminOff' => 'Device Admin off',
-          'notificationsOff' => 'notifications off',
-          _ => 'unknown reason',
-        }}',
+      null => 'Lock ${wall(lock.at)} · nothing recorded',
+      StrictLockAttempt(:final attemptedAt, :final outcome, :final reason) =>
+        switch (outcome) {
+          StrictLockOutcome.locked => 'Locked ${wall(attemptedAt)}',
+          StrictLockOutcome.alreadyLocked =>
+            'Lock ${wall(attemptedAt)} · already locked',
+          StrictLockOutcome.unconfirmed =>
+            'Lock ${wall(attemptedAt)} · not confirmed',
+          StrictLockOutcome.failed =>
+            'Lock failed ${wall(attemptedAt)} · ${switch (reason) {
+              'late' => 'too late',
+              'notPermitted' => 'refused',
+              'deviceAdminOff' => 'Device Admin off',
+              'notificationsOff' => 'notifications off',
+              _ => 'unknown',
+            }}',
+        },
     };

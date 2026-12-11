@@ -208,7 +208,7 @@ void main() {
 
     expect(
       strictLockLine(record(), wall),
-      'Lock requested 12:30 · nothing '
+      'Lock 12:30 · nothing '
       'recorded',
     );
     expect(
@@ -217,7 +217,7 @@ void main() {
     );
     expect(
       strictLockLine(record(attempt(StrictLockOutcome.alreadyLocked)), wall),
-      'Lock 12:31 · phone was already locked',
+      'Lock 12:31 · already locked',
     );
     expect(
       strictLockLine(record(attempt(StrictLockOutcome.unconfirmed)), wall),
@@ -225,7 +225,7 @@ void main() {
     );
     expect(
       strictLockLine(record(attempt(StrictLockOutcome.failed, 'late')), wall),
-      'Lock failed 12:31 · came too late',
+      'Lock failed 12:31 · too late',
     );
   });
 }

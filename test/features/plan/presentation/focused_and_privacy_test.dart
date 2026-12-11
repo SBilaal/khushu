@@ -139,7 +139,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Needs Android Device Admin.'), findsOneWidget);
+      expect(find.text('Not available on iPhone.'), findsOneWidget);
       expect(find.textContaining('Full-screen access'), findsNothing);
       expect(find.text('Allow full screen'), findsNothing);
     } finally {
