@@ -1364,10 +1364,22 @@ void main() {
       now = dhuhr.add(const Duration(minutes: 1));
       silence.start(id, dhuhr);
 
-      final status = await coordinator.endSilenceNow();
+      silence.now = () => now;
+
+      final ended = await coordinator.endSilenceNow();
 
       expect(silence.endedEarly, [id]);
-      expect(status.activeSilence, isNull);
+      expect(ended?.outcome, SilenceOutcome.restored);
+      expect(ended?.at, now);
+      expect(
+        store.silenceWindowsById[id]!.end?.outcome,
+        SilenceOutcome.restored,
+      );
+      expect((await coordinator.rebuild()).activeSilence, isNull);
+      expect(silence.log, isEmpty);
+
+      // Nothing active: nothing to end.
+      expect(await coordinator.endSilenceNow(), isNull);
     });
 
     test('"I prayed" before the action time cancels that silence; during a '

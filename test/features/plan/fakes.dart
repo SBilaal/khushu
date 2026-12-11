@@ -186,10 +186,19 @@ final class FakeSilenceControl implements SilenceControl {
   @override
   Future<List<ActiveSilence>> activeWindows() async => active.values.toList();
 
+  /// When an early end happens and how the phone reports it.
+  DateTime Function() now = () => DateTime.now().toUtc();
+  SilenceOutcome endNowOutcome = SilenceOutcome.restored;
+
   @override
   Future<void> endNow(int id) async {
     if (active.remove(id) == null) return;
     endedEarly.add(id);
+    log.add((
+      id: id,
+      phase: 'end',
+      step: SilenceStep(at: now(), outcome: endNowOutcome),
+    ));
   }
 
   @override

@@ -200,12 +200,24 @@ final class PrayerActionPlanCoordinator {
   });
 
   /// Ends every active silence window now, restoring the setting from
-  /// before it unless the person has changed it since.
-  Future<PlanStatus> endSilenceNow() => _serially(() async {
+  /// before it unless the person has changed it since. Returns how it ended
+  /// (restored, left alone or failed), or null when nothing was active or
+  /// the phone has not reported it yet.
+  Future<SilenceStep?> endSilenceNow() => _serially(() async {
+    final ended = <int>{};
     for (final active in await _silence.activeWindows()) {
       await _silence.endNow(active.id);
+      ended.add(active.id);
     }
-    return _rebuild();
+    await _rebuild();
+    if (ended.isEmpty) return null;
+    final steps = [
+      for (final w in await _occurrences.silenceWindows())
+        if (ended.contains(w.id) && w.end != null) w.end!,
+    ];
+    return steps.isEmpty
+        ? null
+        : steps.reduce((a, b) => a.at.isAfter(b.at) ? a : b);
   });
 
   /// Arms the saved plan again, unchanged except for [tier]: a deliberate
