@@ -1,4 +1,4 @@
-package com.example.khushu
+package com.hypocretin.khushu
 
 import android.app.KeyguardManager
 import android.app.NotificationManager

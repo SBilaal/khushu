@@ -1,4 +1,4 @@
-package com.example.khushu
+package com.hypocretin.khushu
 
 import android.app.admin.DeviceAdminReceiver
 import android.content.ComponentName
