@@ -8,6 +8,9 @@ import android.content.Intent
 import android.util.Log
 import android.content.SharedPreferences
 import android.os.Build
+import android.os.SystemClock
+import android.os.UserManager
+import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,25 +22,61 @@ import org.json.JSONObject
  * each end is an exact alarm handled by [SilenceReceiver], even when
  * Khushu's process is gone. A started window becomes a session holding the
  * setting from before it; a session is only ever ended by its own end
- * alarm, [endNow] or [rearm], never by Dart replacing the windows, so a
- * restore cannot be lost. What happened is logged for Dart
+ * alarm, [endNow], [rearm] or the overdue sweep, never by Dart replacing
+ * the windows, so a restore cannot be lost. What happened is logged for Dart
  * ([pendingReports], then [acknowledgeReports] once saved).
  */
 object Silence {
     private const val PREFS = "khushu_silence"
+    private const val PREFS_MOVED = "khushu_silence_moved"
+    private const val KEY_MOVED = "moved"
     private const val KEY_PENDING = "pending"
     private const val KEY_SESSIONS = "sessions"
     private const val KEY_REPORTS = "reports"
     private const val TAG = "KhushuSilence"
     const val ACTION_START = "com.example.khushu.SILENCE_START"
     const val ACTION_END = "com.example.khushu.SILENCE_END"
+    /** An inexact twin of each end alarm: Android cancels every exact
+     *  alarm when exact-alarm access is revoked, and this one survives. */
+    const val ACTION_END_BACKUP = "com.example.khushu.SILENCE_END_BACKUP"
     const val EXTRA_ID = "id"
 
     private data class Window(val start: Long, val end: Long, val level: String)
-    private data class Session(val prior: Int, val applied: Int, val end: Long)
+    /**
+     * A started window. [end] is wall-clock time, [endElapsed] the same
+     * moment on the uptime clock of boot [boot]; see
+     * [SilencePolicy.remaining].
+     */
+    private data class Session(
+        val prior: Int,
+        val applied: Int,
+        val end: Long,
+        val endElapsed: Long,
+        val boot: Int,
+    )
 
-    private fun prefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /**
+     * Kept in device-protected storage, which is readable before the first
+     * unlock after a reboot, so a window can still end on time while the
+     * phone waits at its lock screen. Data from before this moves over on
+     * the first call made while unlocked.
+     */
+    private fun prefs(context: Context): SharedPreferences {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        }
+        val device = context.createDeviceProtectedStorageContext()
+        val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
+        if (unlocked) {
+            val marks = device.getSharedPreferences(PREFS_MOVED, Context.MODE_PRIVATE)
+            if (!marks.getBoolean(KEY_MOVED, false) &&
+                device.moveSharedPreferencesFrom(context, PREFS)
+            ) {
+                marks.edit().putBoolean(KEY_MOVED, true).commit()
+            }
+        }
+        return device.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    }
 
     private fun notifications(context: Context) =
         context.getSystemService(NotificationManager::class.java)
@@ -68,14 +107,28 @@ object Silence {
         val json = JSONObject(prefs(context).getString(KEY_SESSIONS, "{}")!!)
         return json.keys().asSequence().associate {
             val s = json.getJSONObject(it)
-            it.toInt() to Session(s.getInt("prior"), s.getInt("applied"), s.getLong("end"))
+            it.toInt() to Session(
+                s.getInt("prior"),
+                s.getInt("applied"),
+                s.getLong("end"),
+                s.optLong("endElapsed", -1),
+                s.optInt("boot", -1),
+            )
         }
     }
 
     private fun storeSessions(context: Context, sessions: Map<Int, Session>) {
         val json = JSONObject()
         for ((id, s) in sessions) {
-            json.put(id.toString(), JSONObject().put("prior", s.prior).put("applied", s.applied).put("end", s.end))
+            json.put(
+                id.toString(),
+                JSONObject()
+                    .put("prior", s.prior)
+                    .put("applied", s.applied)
+                    .put("end", s.end)
+                    .put("endElapsed", s.endElapsed)
+                    .put("boot", s.boot),
+            )
         }
         prefs(context).edit().putString(KEY_SESSIONS, json.toString()).commit()
     }
@@ -88,6 +141,7 @@ object Silence {
      */
     @Synchronized
     fun replacePending(context: Context, windows: Map<Int, Triple<Long, Long, String>>) {
+        endOverdue(context)
         val active = sessions(context).keys
         val wanted = windows
             .filterKeys { it !in active }
@@ -97,29 +151,73 @@ object Silence {
         for ((id, w) in wanted) setAlarm(context, ACTION_START, id, w.start)
     }
 
-    /** The windows holding the phone quiet now: id, end and level. */
+    /**
+     * The windows holding the phone quiet now: id, end and level. A session
+     * already past its end (its alarms were lost) is ended first.
+     */
     @Synchronized
-    fun active(context: Context): List<Map<String, Any>> =
-        sessions(context).map { (id, s) ->
-            mapOf("id" to id, "endMillis" to s.end, "level" to SilencePolicy.levelOf(s.applied))
+    fun active(context: Context): List<Map<String, Any>> {
+        endOverdue(context)
+        val now = System.currentTimeMillis()
+        return sessions(context).map { (id, s) ->
+            mapOf(
+                "id" to id,
+                "endMillis" to now + remaining(context, s),
+                "level" to SilencePolicy.levelOf(s.applied),
+            )
         }
+    }
 
     /**
-     * After a reboot or update, which clear every alarm: a session whose
-     * end has passed is ended now, so the phone is never left silent; the
-     * rest, and the starts still to come, are set again. A start missed
-     * while the phone was off is dropped.
+     * After a reboot, an update (both clear every alarm), or a change of
+     * clock, date or time zone: a session whose time is up is ended now,
+     * so the phone is never left silent; every other session's end, and
+     * every start still to come, is set again. A start whose time has
+     * passed fires straight away and is recorded as skipped (`late`).
      */
     @Synchronized
     fun rearm(context: Context) {
-        val now = System.currentTimeMillis()
+        val nowWall = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowBoot = bootCount(context)
         for ((id, s) in sessions(context)) {
-            if (s.end <= now) end(context, id) else setAlarm(context, ACTION_END, id, s.end)
+            val left = remaining(context, s)
+            if (left <= 0) {
+                end(context, id)
+            } else {
+                // Re-anchored on this boot and this clock.
+                val renewed = Session(s.prior, s.applied, nowWall + left, nowElapsed + left, nowBoot)
+                storeSessions(context, sessions(context) + (id to renewed))
+                setEndAlarms(context, id, renewed.endElapsed)
+            }
         }
-        val (future, _) = pending(context).entries.partition { it.value.start > now }
-        storePending(context, future.associate { it.key to it.value })
-        for ((id, w) in future) setAlarm(context, ACTION_START, id, w.start)
+        for ((id, w) in pending(context)) setAlarm(context, ACTION_START, id, w.start)
     }
+
+    /** Ends every session whose time is up, whatever happened to its alarm. */
+    private fun endOverdue(context: Context) {
+        for ((id, s) in sessions(context)) {
+            if (remaining(context, s) <= 0) end(context, id)
+        }
+    }
+
+    private fun remaining(context: Context, s: Session): Long =
+        SilencePolicy.remaining(
+            s.end,
+            s.endElapsed,
+            s.boot,
+            System.currentTimeMillis(),
+            SystemClock.elapsedRealtime(),
+            bootCount(context),
+        )
+
+    /** Android's boot count, or -1 where it cannot be read. */
+    private fun bootCount(context: Context): Int =
+        try {
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)
+        } catch (e: Exception) {
+            -1
+        }
 
     // --- the window's start and end ----------------------------------------
 
@@ -135,6 +233,7 @@ object Silence {
 
         Log.i(TAG, "start $id: current=${notifications(context).currentInterruptionFilter}")
         if (now >= window.end) return report("skipped", "ended")
+        if (SilencePolicy.startTooLate(window.start, now)) return report("skipped", "late")
         if (!accessGranted(context)) return report("skipped", "noAccess")
         val nm = notifications(context)
         when (val decision = SilencePolicy.onStart(nm.currentInterruptionFilter, SilencePolicy.filterFor(window.level))) {
@@ -149,8 +248,16 @@ object Silence {
                 // back: some phones (HyperOS) apply the change a moment
                 // later, and a setting applied late must still be put back.
                 // The end restores only if the setting is still ours.
-                storeSessions(context, sessions(context) + (id to Session(decision.prior, decision.level, window.end)))
-                setAlarm(context, ACTION_END, id, window.end)
+                val left = window.end - now
+                val session = Session(
+                    decision.prior,
+                    decision.level,
+                    window.end,
+                    SystemClock.elapsedRealtime() + left,
+                    bootCount(context),
+                )
+                storeSessions(context, sessions(context) + (id to session))
+                setEndAlarms(context, id, session.endElapsed)
                 // Read back: only a setting the phone shows counts as applied.
                 val confirmed = readBack { nm.currentInterruptionFilter == decision.level }
                 Log.i(TAG, "start $id: prior=${decision.prior} applied=${decision.level} confirmed=$confirmed")
@@ -165,6 +272,7 @@ object Silence {
         val session = sessions(context)[id] ?: return
         storeSessions(context, sessions(context) - id)
         cancel(context, ACTION_END, id)
+        cancel(context, ACTION_END_BACKUP, id)
         val now = System.currentTimeMillis()
         if (!accessGranted(context)) {
             return log(context, id, "end", now, "failed", "noAccess")
@@ -199,6 +307,28 @@ object Silence {
     }
 
     // --- alarms ------------------------------------------------------------
+
+    /**
+     * A session's end, on the uptime clock so a clock change cannot move
+     * it: exact where allowed, and always an inexact twin that survives
+     * exact-alarm access being revoked. Whichever fires first ends it.
+     */
+    private fun setEndAlarms(context: Context, id: Int, atElapsed: Long) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val backup = pendingIntent(context, ACTION_END_BACKUP, id, PendingIntent.FLAG_UPDATE_CURRENT)!!
+        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, atElapsed, backup)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarms.canScheduleExactAlarms()) return
+        try {
+            alarms.setExactAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                atElapsed,
+                pendingIntent(context, ACTION_END, id, PendingIntent.FLAG_UPDATE_CURRENT)!!,
+            )
+        } catch (e: SecurityException) {
+            // Access was revoked between the check and the call; the
+            // inexact twin still ends the session.
+        }
+    }
 
     private fun setAlarm(context: Context, action: String, id: Int, at: Long) {
         val alarms = context.getSystemService(AlarmManager::class.java)

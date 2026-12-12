@@ -1424,5 +1424,77 @@ void main() {
       expect(silence.endedEarly, isEmpty);
       expect(silence.active, contains(tomorrow.key));
     });
+
+    group('safety: nothing strands the phone silent', () {
+      test('the clock set back mid-window: the window is not planned again '
+          'and Today shows the end the phone keeps', () async {
+        await armDhuhrAndAsr();
+        await coordinator.setSilence(Prayer.dhuhr, 20);
+        final id = todaysDhuhrWindow();
+        now = dhuhr.add(const Duration(minutes: 5));
+        silence.start(id, dhuhr);
+        await coordinator.rebuild();
+
+        // An hour back: the action time is "to come" again on the wall
+        // clock, but the phone times the session on uptime, so 15 minutes
+        // are left from now.
+        now = now.subtract(const Duration(hours: 1));
+        final endNow = now.add(const Duration(minutes: 15));
+        silence.active[id] = (
+          id: id,
+          endAt: endNow,
+          level: SilenceLevel.priority,
+        );
+        final status = await coordinator.rebuild();
+
+        expect(silence.pending, isNot(contains(id)));
+        expect(silence.endedEarly, isEmpty);
+        expect(status.activeSilence?.endAt, endNow);
+        expect(store.silenceWindowsById[id]!.outcome, SilenceOutcome.applied);
+      });
+
+      test('a start missed while the phone was off is recorded as skipped '
+          'late and never planned again', () async {
+        await armDhuhrAndAsr();
+        await coordinator.setSilence(Prayer.dhuhr, 20);
+        final id = todaysDhuhrWindow();
+
+        // The phone comes back at Dhuhr +10: the start fires late.
+        now = dhuhr.add(const Duration(minutes: 10));
+        silence.start(id, now, SilenceOutcome.skipped, 'late');
+        final status = await coordinator.rebuild();
+
+        final record = store.silenceWindowsById[id]!;
+        expect(record.outcome, SilenceOutcome.skipped);
+        expect(record.start?.reason, 'late');
+        expect(status.activeSilence, isNull);
+        expect(silence.pending, isNot(contains(id)));
+      });
+
+      test('a report read again after the app died before saving is kept '
+          'once, and a rebuild never repeats start or restore work', () async {
+        await armDhuhrAndAsr();
+        await coordinator.setSilence(Prayer.dhuhr, 20);
+        final id = todaysDhuhrWindow();
+        now = dhuhr.add(const Duration(minutes: 1));
+        silence.start(id, dhuhr);
+        silence.end(id, dhuhr.add(const Duration(minutes: 20)));
+        final reports = List.of(silence.log);
+        now = dhuhr.add(const Duration(minutes: 25));
+        await coordinator.rebuild();
+
+        // As if the app died before acknowledging: the phone hands the
+        // same reports over again.
+        silence.log.addAll(reports);
+        await coordinator.rebuild();
+        await coordinator.rebuild();
+
+        expect(store.silenceWindowsById.keys.where((k) => k == id).length, 1);
+        expect(store.silenceWindowsById[id]!.outcome, SilenceOutcome.restored);
+        expect(silence.pending, isNot(contains(id)));
+        expect(silence.endedEarly, isEmpty);
+        expect(silence.log, isEmpty);
+      });
+    });
   });
 }

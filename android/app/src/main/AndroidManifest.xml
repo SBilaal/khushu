@@ -67,12 +67,24 @@
         <!-- Started by Khushu's own exact alarms when a lock is due. -->
         <receiver android:exported="false" android:name=".StrictLockReceiver" />
         <!-- Starts and ends silence windows (Do Not Disturb) at their times. -->
-        <receiver android:exported="false" android:name=".SilenceReceiver" />
-        <!-- Sets the locks again after a reboot or app update. -->
-        <receiver android:exported="false" android:name=".KhushuBootReceiver">
+        <!-- Direct Boot aware: a window ends on time even before the first
+             unlock after a reboot. -->
+        <receiver
+            android:directBootAware="true"
+            android:exported="false"
+            android:name=".SilenceReceiver" />
+        <!-- Sets locks and silence again after a reboot (silence already at the
+             locked boot), an app update, or a clock or time zone change. -->
+        <receiver
+            android:directBootAware="true"
+            android:exported="false"
+            android:name=".KhushuBootReceiver">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
             </intent-filter>
         </receiver>
         <!-- Don't delete the meta-data below.

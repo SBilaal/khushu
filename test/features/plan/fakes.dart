@@ -157,6 +157,7 @@ final class FakeSilenceControl implements SilenceControl {
     int id,
     DateTime at, [
     SilenceOutcome outcome = SilenceOutcome.applied,
+    String? reason,
   ]) {
     final window = pending.remove(id)!;
     if (outcome == SilenceOutcome.applied) {
@@ -165,7 +166,7 @@ final class FakeSilenceControl implements SilenceControl {
     log.add((
       id: id,
       phase: 'start',
-      step: SilenceStep(at: at, outcome: outcome),
+      step: SilenceStep(at: at, outcome: outcome, reason: reason),
     ));
   }
 

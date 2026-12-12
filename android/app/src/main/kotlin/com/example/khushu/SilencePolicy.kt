@@ -49,6 +49,30 @@ object SilencePolicy {
         else -> Start.Apply(prior = current, level = requested)
     }
 
+    /**
+     * A start this long after its time is skipped as `late`: the phone was
+     * off, or the clock jumped past it. Silence never begins by surprise
+     * part-way through a window.
+     */
+    const val START_GRACE_MILLIS = 2 * 60_000L
+
+    fun startTooLate(start: Long, now: Long): Boolean = now - start > START_GRACE_MILLIS
+
+    /**
+     * How long a session still has to run. Within the boot it started in,
+     * this is measured on the uptime clock, so setting the wall clock back
+     * or forward never stretches or cuts the chosen minutes. After a
+     * reboot uptime restarts, so the wall-clock end is the best guide.
+     */
+    fun remaining(
+        end: Long,
+        endElapsed: Long,
+        boot: Int,
+        nowWall: Long,
+        nowElapsed: Long,
+        nowBoot: Int,
+    ): Long = if (boot >= 0 && endElapsed >= 0 && boot == nowBoot) endElapsed - nowElapsed else end - nowWall
+
     /** Restore only what Khushu' owns. */
     fun onEnd(current: Int, applied: Int, prior: Int): End =
         if (current == applied) End.Restore(prior) else End.LeaveAlone
