@@ -15,7 +15,7 @@ class SilenceReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     Silence.ACTION_START -> Silence.start(context, id)
-                    Silence.ACTION_END -> Silence.end(context, id)
+                    Silence.ACTION_END, Silence.ACTION_END_BACKUP -> Silence.end(context, id)
                 }
             } finally {
                 result.finish()
