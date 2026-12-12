@@ -162,11 +162,13 @@ class _ScheduleState extends ConsumerState<_Schedule> {
     if (mounted) ref.invalidate(planStatusProvider);
   }
 
-  /// How the last "End silence now" ended, shown until the next silence.
-  SilenceStep? _silenceEnded;
+  /// How the last "End silence now" ended, and when that silence would
+  /// have ended by itself. Shown until then, or until another silence
+  /// starts, whichever is first; after that it is old news.
+  ({SilenceStep step, DateTime until})? _silenceEnded;
   var _endingSilence = false;
 
-  Future<void> _endSilence() async {
+  Future<void> _endSilence(DateTime until) async {
     setState(() => _endingSilence = true);
     SilenceStep? ended;
     try {
@@ -175,7 +177,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
       if (mounted) {
         setState(() {
           _endingSilence = false;
-          _silenceEnded = ended;
+          _silenceEnded = ended == null ? null : (step: ended, until: until);
         });
         ref.invalidate(planStatusProvider);
       }
@@ -264,6 +266,14 @@ class _ScheduleState extends ConsumerState<_Schedule> {
               const <HabitOccurrenceEntry>[])
         if (e.snapshot.localDate != date) e,
     ];
+    // The ended card gives way to a new silence, and goes once the ended
+    // one would have run out anyway. The minute tick re-checks it.
+    final activeSilence = status?.activeSilence;
+    if (activeSilence != null ||
+        (_silenceEnded != null && !now.isBefore(_silenceEnded!.until))) {
+      _silenceEnded = null;
+    }
+    final silenceEnded = _silenceEnded;
     final remindersOff =
         status != null && status.plan != null && !status.notificationsAllowed;
 
@@ -301,13 +311,15 @@ class _ScheduleState extends ConsumerState<_Schedule> {
             ),
           ),
         ],
-        if (status?.activeSilence != null || _silenceEnded != null) ...[
+        if (activeSilence != null || silenceEnded != null) ...[
           const SizedBox(height: KhushuSpacing.relatedGap),
           SilenceCard(
-            active: status?.activeSilence,
-            ended: _silenceEnded,
+            active: activeSilence,
+            ended: silenceEnded?.step,
             wallClock: (utc) => zones.wallClock(schedule.timeZone, utc),
-            onEnd: _endingSilence ? null : _endSilence,
+            onEnd: _endingSilence || activeSilence == null
+                ? null
+                : () => _endSilence(activeSilence.endAt),
           ),
         ],
         ..._planNotes(context, planStatus),

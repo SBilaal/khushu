@@ -151,10 +151,12 @@ void main() {
       'says the previous setting is back', (tester) async {
     final store = InMemoryPlanStore();
     final silence = FakeSilenceControl();
+    var now = testNow;
     await pumpKhushu(
       tester,
       repository: InMemoryProfileRepository(profile),
       planStore: store,
+      clock: () => now,
       silence: silence,
       silenceSettings: InMemorySilenceSettingsRepository(
         SilenceSettings(minutes: {Prayer.dhuhr: 20}),
@@ -178,12 +180,63 @@ void main() {
       findsOneWidget,
     );
 
-    silence.now = () => next.startAt.add(const Duration(minutes: 6));
+    now = next.startAt.add(const Duration(minutes: 6));
+    silence.now = () => now;
     await tapVisible(tester, find.text('End silence now'));
     expect(silence.endedEarly, [next.id]);
     expect(find.byKey(const Key('silence-active')), findsNothing);
     expect(find.textContaining('Silence ended at'), findsOneWidget);
     expect(find.text('Your previous setting is back.'), findsOneWidget);
     expect(store.silenceWindowsById[next.id]!.outcome, SilenceOutcome.restored);
+
+    // Still there a minute later, while the silence would have lasted.
+    now = now.add(const Duration(minutes: 1));
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.byKey(const Key('silence-ended')), findsOneWidget);
+
+    // Gone once that silence would have ended by itself.
+    now = next.endAt;
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.byKey(const Key('silence-ended')), findsNothing);
+  });
+
+  testWidgets('the "Silence ended" card gives way to a new silence and does '
+      'not come back after it', (tester) async {
+    final silence = FakeSilenceControl();
+    var now = testNow;
+    await pumpKhushu(
+      tester,
+      repository: InMemoryProfileRepository(profile),
+      planStore: InMemoryPlanStore(),
+      clock: () => now,
+      silence: silence,
+      silenceSettings: InMemorySilenceSettingsRepository(
+        SilenceSettings(minutes: {Prayer.dhuhr: 20}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await armDhuhr(tester);
+    final windows = silence.pending.values.toList()
+      ..sort((a, b) => a.startAt.compareTo(b.startAt));
+    final (first, second) = (windows[0], windows[1]);
+
+    silence.start(first.id, first.startAt);
+    now = first.startAt.add(const Duration(minutes: 2));
+    silence.now = () => now;
+    await resume(tester);
+    await tapVisible(tester, find.text('End silence now'));
+    expect(find.byKey(const Key('silence-ended')), findsOneWidget);
+
+    // Another silence starts while the ended card is showing.
+    silence.start(second.id, second.startAt);
+    await resume(tester);
+    expect(find.byKey(const Key('silence-active')), findsOneWidget);
+    expect(find.byKey(const Key('silence-ended')), findsNothing);
+
+    // It ends by itself: no card from earlier comes back.
+    silence.end(second.id, second.endAt);
+    await resume(tester);
+    expect(find.byKey(const Key('silence-active')), findsNothing);
+    expect(find.byKey(const Key('silence-ended')), findsNothing);
   });
 }
