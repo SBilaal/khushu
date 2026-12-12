@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -5,8 +7,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The upload key's location and passwords live in android/key.properties,
+// which git ignores (see docs/release/android.md). Without it, release
+// and profile builds fall back to the debug key, so local runs still work;
+// Play rejects a debug-signed bundle, so that can't be uploaded by mistake.
+val keyProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val hasUploadKey = keyProperties.getProperty("storeFile") != null
+
 android {
-    namespace = "com.example.khushu"
+    namespace = "com.hypocretin.khushu"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -22,8 +34,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.khushu"
+        applicationId = "com.hypocretin.khushu"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -32,12 +43,25 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+            }
         }
+    }
+
+    buildTypes {
+        val signing = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
+        release {
+            signingConfig = signing
+        }
+        // Same key as release, so a profile build (tool/dev_reset) can
+        // install over the release build without losing data.
+        maybeCreate("profile").signingConfig = signing
     }
 }
 

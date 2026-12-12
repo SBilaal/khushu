@@ -1,12 +1,12 @@
-package com.example.khushu
+package com.hypocretin.khushu
 
 import android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS as ALARMS
 import android.app.NotificationManager.INTERRUPTION_FILTER_ALL as ALL
 import android.app.NotificationManager.INTERRUPTION_FILTER_NONE as NONE
 import android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY as PRIORITY
 import android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN as UNKNOWN
-import com.example.khushu.SilencePolicy.End
-import com.example.khushu.SilencePolicy.Start
+import com.hypocretin.khushu.SilencePolicy.End
+import com.hypocretin.khushu.SilencePolicy.Start
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
