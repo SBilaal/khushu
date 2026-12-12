@@ -8,6 +8,8 @@
          grants it; without it Focused falls back to a high-priority
          notification. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- Silence at salah: Do Not Disturb, granted by the user in settings. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     <application
         android:label="khushu"
         android:name="${applicationName}"
@@ -64,8 +66,10 @@
         </receiver>
         <!-- Started by Khushu's own exact alarms when a lock is due. -->
         <receiver android:exported="false" android:name=".StrictLockReceiver" />
+        <!-- Starts and ends silence windows (Do Not Disturb) at their times. -->
+        <receiver android:exported="false" android:name=".SilenceReceiver" />
         <!-- Sets the locks again after a reboot or app update. -->
-        <receiver android:exported="false" android:name=".StrictLockBootReceiver">
+        <receiver android:exported="false" android:name=".KhushuBootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>

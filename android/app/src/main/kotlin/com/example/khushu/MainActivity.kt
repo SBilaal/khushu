@@ -97,6 +97,33 @@ class MainActivity : FlutterActivity() {
                         StrictLocks.replaceAll(this, locks)
                         result.success(null)
                     }
+                    "silenceAccess" -> result.success(Silence.accessGranted(this))
+                    "openSilenceAccessSettings" -> {
+                        startFirst(listOf(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)))
+                        result.success(null)
+                    }
+                    "scheduleSilenceWindows" -> {
+                        val windows = (call.arguments as List<*>).associate {
+                            val w = it as Map<*, *>
+                            (w["id"] as Number).toInt() to Triple(
+                                (w["startMillis"] as Number).toLong(),
+                                (w["endMillis"] as Number).toLong(),
+                                w["level"] as String,
+                            )
+                        }
+                        Silence.replacePending(this, windows)
+                        result.success(null)
+                    }
+                    "activeSilenceWindows" -> result.success(Silence.active(this))
+                    "endSilenceNow" -> {
+                        Silence.endNow(this, (call.arguments as Number).toInt())
+                        result.success(null)
+                    }
+                    "pendingSilenceReports" -> result.success(Silence.pendingReports(this))
+                    "acknowledgeSilenceReports" -> {
+                        Silence.acknowledgeReports(this, (call.arguments as List<*>).map { it as String }.toSet())
+                        result.success(null)
+                    }
                     "pendingStrictLockAttempts" ->
                         result.success(StrictLocks.pendingAttempts(this))
                     "acknowledgeStrictLockAttempts" -> {

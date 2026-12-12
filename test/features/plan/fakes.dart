@@ -5,6 +5,7 @@ import 'package:khushu/features/plan/domain/notification_wording.dart';
 import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
+import 'package:khushu/features/plan/domain/silence.dart';
 import 'package:khushu/features/plan/domain/strict_lock.dart';
 
 final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
@@ -14,6 +15,7 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
   final Map<String, CheckInEvent> eventsById = {};
   final Set<String> followUpIds = {};
   final Map<int, StrictLockRecord> strictLocksById = {};
+  final Map<int, SilenceWindowRecord> silenceWindowsById = {};
 
   /// Runs before each write, to stand in for another process (such as the
   /// background notification isolate) writing between a read and a write.
@@ -47,6 +49,10 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
       strictLocksById.values.toList();
 
   @override
+  Future<List<SilenceWindowRecord>> silenceWindows() async =>
+      silenceWindowsById.values.toList();
+
+  @override
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
     List<String> removeSnapshotIds = const [],
@@ -56,6 +62,8 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
     List<String> markFollowUpOccurrenceIds = const [],
     List<StrictLockRecord> addStrictLocks = const [],
     List<int> removeStrictLockIds = const [],
+    List<SilenceWindowRecord> addSilenceWindows = const [],
+    List<int> removeSilenceWindowIds = const [],
   }) async {
     final hook = beforeApply;
     beforeApply = null;
@@ -86,6 +94,123 @@ final class InMemoryPlanStore implements ActionPlanRepository, OccurrenceStore {
     for (final l in addStrictLocks) {
       strictLocksById[l.id] = l;
     }
+    removeSilenceWindowIds.forEach(silenceWindowsById.remove);
+    for (final w in addSilenceWindows) {
+      silenceWindowsById[w.id] = w;
+    }
+  }
+}
+
+final class InMemorySilenceSettingsRepository
+    implements SilenceSettingsRepository {
+  InMemorySilenceSettingsRepository([SilenceSettings? settings])
+    : settings = settings ?? SilenceSettings();
+
+  SilenceSettings settings;
+
+  @override
+  Future<SilenceSettings> load() async => settings;
+
+  @override
+  Future<void> save(SilenceSettings settings) async => this.settings = settings;
+}
+
+/// Stands in for the phone's Do Not Disturb. The rules applied at a
+/// window's start and end (never loosen, left alone) live in Kotlin and are
+/// tested there; this records what the app asked for and lets a test say
+/// what the phone reported.
+final class FakeSilenceControl implements SilenceControl {
+  /// Whether the user has given Do Not Disturb access.
+  bool access = true;
+  int accessSettingsOpened = 0;
+
+  /// Windows still to start, by id: what the phone holds.
+  final Map<int, SilenceWindowRequest> pending = {};
+
+  /// Windows holding the phone quiet now.
+  final Map<int, ActiveSilence> active = {};
+
+  /// Ids ended early through [endNow].
+  final List<int> endedEarly = [];
+
+  /// What the phone has logged and not yet had acknowledged.
+  final List<SilenceReport> log = [];
+
+  @override
+  Future<bool> accessGranted() async => access;
+
+  @override
+  Future<void> openAccessSettings() async => accessSettingsOpened++;
+
+  @override
+  Future<void> scheduleWindows(List<SilenceWindowRequest> windows) async {
+    pending
+      ..clear()
+      ..addEntries([
+        for (final w in windows)
+          if (!active.containsKey(w.id)) MapEntry(w.id, w),
+      ]);
+  }
+
+  /// Simulates window [id] starting on the phone with [outcome].
+  void start(
+    int id,
+    DateTime at, [
+    SilenceOutcome outcome = SilenceOutcome.applied,
+  ]) {
+    final window = pending.remove(id)!;
+    if (outcome == SilenceOutcome.applied) {
+      active[id] = (id: id, endAt: window.endAt, level: window.level);
+    }
+    log.add((
+      id: id,
+      phase: 'start',
+      step: SilenceStep(at: at, outcome: outcome),
+    ));
+  }
+
+  /// Simulates window [id] ending on the phone with [outcome].
+  void end(
+    int id,
+    DateTime at, [
+    SilenceOutcome outcome = SilenceOutcome.restored,
+  ]) {
+    active.remove(id);
+    log.add((
+      id: id,
+      phase: 'end',
+      step: SilenceStep(at: at, outcome: outcome),
+    ));
+  }
+
+  @override
+  Future<List<ActiveSilence>> activeWindows() async => active.values.toList();
+
+  /// When an early end happens and how the phone reports it.
+  DateTime Function() now = () => DateTime.now().toUtc();
+  SilenceOutcome endNowOutcome = SilenceOutcome.restored;
+
+  @override
+  Future<void> endNow(int id) async {
+    if (active.remove(id) == null) return;
+    endedEarly.add(id);
+    log.add((
+      id: id,
+      phase: 'end',
+      step: SilenceStep(at: now(), outcome: endNowOutcome),
+    ));
+  }
+
+  @override
+  Future<List<SilenceReport>> pendingReports() async => List.of(log);
+
+  @override
+  Future<void> acknowledgeReports(
+    List<({int id, String phase})> reports,
+  ) async {
+    log.removeWhere(
+      (r) => reports.any((a) => a.id == r.id && a.phase == r.phase),
+    );
   }
 }
 

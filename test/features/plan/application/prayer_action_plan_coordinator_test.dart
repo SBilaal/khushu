@@ -7,6 +7,7 @@ import 'package:khushu/features/plan/domain/occurrence.dart';
 import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/domain/occurrence_planner.dart';
 import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
+import 'package:khushu/features/plan/domain/silence.dart';
 import 'package:khushu/features/plan/domain/strict_lock.dart';
 import 'package:khushu/features/schedule/data/adhan_prayer_times_calculator.dart';
 import 'package:khushu/features/schedule/data/iana_zone_converter.dart';
@@ -39,6 +40,8 @@ void main() {
   late InMemoryPlanStore store;
   late FakeReminderScheduler reminders;
   late FakeStrictLock strict;
+  late FakeSilenceControl silence;
+  late InMemorySilenceSettingsRepository silenceSettings;
   late InMemoryNotificationWordingRepository wording;
   late DateTime now;
   late PrayerActionPlanCoordinator coordinator;
@@ -49,6 +52,8 @@ void main() {
     store = InMemoryPlanStore();
     reminders = FakeReminderScheduler();
     strict = FakeStrictLock();
+    silence = FakeSilenceControl();
+    silenceSettings = InMemorySilenceSettingsRepository();
     wording = InMemoryNotificationWordingRepository();
     now = testNow; // 09:00 London time, Sunday 15 November 2026.
     ids = 0;
@@ -58,6 +63,8 @@ void main() {
       occurrences: store,
       reminders: reminders,
       strictLock: strict,
+      silence: silence,
+      silenceSettings: silenceSettings,
       wording: wording,
       planner: OccurrencePlanner(calculator: calculator, zones: zones),
       zones: zones,
@@ -728,6 +735,8 @@ void main() {
           occurrences: store,
           reminders: reminders,
           strictLock: strict,
+          silence: silence,
+          silenceSettings: silenceSettings,
           wording: wording,
           planner: OccurrencePlanner(calculator: calculator, zones: zones),
           zones: zones,
@@ -763,6 +772,8 @@ void main() {
         occurrences: store,
         reminders: reminders,
         strictLock: strict,
+        silence: silence,
+        silenceSettings: silenceSettings,
         wording: wording,
         planner: OccurrencePlanner(calculator: calculator, zones: zones),
         zones: zones,
@@ -1199,6 +1210,219 @@ void main() {
           expect(status.plan!.strictDisarm, isNull);
         },
       );
+    });
+  });
+
+  group('Silence at salah', () {
+    late DateTime dhuhr;
+
+    Future<PlanStatus> armDhuhrAndAsr({
+      InterventionTier tier = InterventionTier.gentle,
+    }) => coordinator.arm(
+      rules: {
+        Prayer.dhuhr: const OffsetRule(0),
+        Prayer.asr: const OffsetRule(0),
+      },
+      arming: ArmingPeriod.recurring,
+      completionDelayMinutes: 15,
+      tier: tier,
+    );
+
+    setUp(() => dhuhr = calculated(sunday, DailyTime.dhuhr));
+
+    int todaysDhuhrWindow() =>
+        silence.pending.entries.firstWhere((e) => e.value.startAt == dhuhr).key;
+
+    test('only prayers with silence on get a window, from the action time '
+        'for the chosen minutes, at the chosen level', () async {
+      await armDhuhrAndAsr();
+      expect(silence.pending, isEmpty, reason: 'silence is off by default');
+
+      await coordinator.setSilence(Prayer.dhuhr, 30);
+      await coordinator.setSilenceLevel(SilenceLevel.alarms);
+
+      final windows = silence.pending.values.toList();
+      expect(windows, isNotEmpty);
+      final arrivals = {
+        for (final r in reminders.pending.values)
+          if (r.trigger == DeliveryTrigger.arrival) r.at,
+      };
+      for (final w in windows) {
+        expect(arrivals, contains(w.startAt), reason: 'at the action time');
+        expect(w.endAt.difference(w.startAt), const Duration(minutes: 30));
+        expect(w.level, SilenceLevel.alarms);
+        final record = store.silenceWindowsById[w.id]!;
+        expect(store.snapshotsById[record.occurrenceId]!.prayer, Prayer.dhuhr);
+        expect(record.outcome, SilenceOutcome.requested);
+      }
+      expect(store.eventsById, isEmpty, reason: 'silence is never a check-in');
+    });
+
+    test('without Do Not Disturb access or exact alarms, nothing is planned '
+        'to happen late: silence shows as inactive and reminders still '
+        'arrive', () async {
+      silence.access = false;
+      await armDhuhrAndAsr();
+      var status = await coordinator.setSilence(Prayer.dhuhr, 20);
+      expect(silence.pending, isEmpty);
+      expect(status.silenceInactive, isTrue);
+      expect(reminders.pending, isNotEmpty);
+
+      silence.access = true;
+      reminders.exactAllowed = false;
+      status = await coordinator.rebuild();
+      expect(silence.pending, isEmpty);
+      expect(status.silenceInactive, isTrue);
+
+      reminders.exactAllowed = true;
+      status = await coordinator.rebuild();
+      expect(silence.pending, isNotEmpty);
+      expect(status.silenceInactive, isFalse);
+    });
+
+    test('what the phone saw at the start and end is saved onto the window, '
+        'then the phone forgets it', () async {
+      await armDhuhrAndAsr();
+      await coordinator.setSilence(Prayer.dhuhr, 20);
+      final id = todaysDhuhrWindow();
+
+      now = dhuhr.add(const Duration(minutes: 1));
+      silence.start(id, dhuhr);
+      var status = await coordinator.rebuild();
+      expect(store.silenceWindowsById[id]!.outcome, SilenceOutcome.applied);
+      expect(status.activeSilence?.prayer, Prayer.dhuhr);
+      expect(
+        status.activeSilence?.endAt,
+        dhuhr.add(const Duration(minutes: 20)),
+      );
+      expect(silence.log, isEmpty);
+
+      now = dhuhr.add(const Duration(minutes: 21));
+      silence.end(id, dhuhr.add(const Duration(minutes: 20)));
+      status = await coordinator.rebuild();
+      final record = store.silenceWindowsById[id]!;
+      expect(record.start?.outcome, SilenceOutcome.applied);
+      expect(record.outcome, SilenceOutcome.restored);
+      expect(status.activeSilence, isNull);
+    });
+
+    test('a started window is never cancelled by a rebuild, and changing '
+        'its duration affects only later windows', () async {
+      await armDhuhrAndAsr();
+      await coordinator.setSilence(Prayer.dhuhr, 20);
+      final id = todaysDhuhrWindow();
+      now = dhuhr.add(const Duration(minutes: 1));
+      silence.start(id, dhuhr);
+
+      await coordinator.setSilence(Prayer.dhuhr, 45);
+
+      expect(silence.endedEarly, isEmpty);
+      expect(silence.active[id]?.endAt, dhuhr.add(const Duration(minutes: 20)));
+      expect(silence.pending, isNot(contains(id)));
+      for (final w in silence.pending.values) {
+        expect(w.endAt.difference(w.startAt), const Duration(minutes: 45));
+      }
+    });
+
+    test('a window that already ran is never planned again, even if the '
+        'clock is set back before its start', () async {
+      await armDhuhrAndAsr();
+      await coordinator.setSilence(Prayer.dhuhr, 20);
+      final id = todaysDhuhrWindow();
+      silence.start(id, dhuhr);
+      silence.end(id, dhuhr.add(const Duration(minutes: 20)));
+      now = dhuhr.add(const Duration(minutes: 21));
+      await coordinator.rebuild();
+
+      now = dhuhr.subtract(const Duration(minutes: 5));
+      await coordinator.rebuild();
+
+      expect(silence.pending, isNot(contains(id)));
+      expect(store.silenceWindowsById[id]!.outcome, SilenceOutcome.restored);
+    });
+
+    group('an active window ends at once when', () {
+      late int id;
+      setUp(() async {
+        await armDhuhrAndAsr();
+        await coordinator.setSilence(Prayer.dhuhr, 20);
+        id = todaysDhuhrWindow();
+        now = dhuhr.add(const Duration(minutes: 1));
+        silence.start(id, dhuhr);
+        await coordinator.rebuild();
+      });
+
+      test('silence is turned off for the prayer', () async {
+        await coordinator.setSilence(Prayer.dhuhr, null);
+        expect(silence.endedEarly, [id]);
+      });
+
+      test('the plan is turned off', () async {
+        await coordinator.disarm();
+        expect(silence.endedEarly, [id]);
+        expect(silence.pending, isEmpty);
+      });
+
+      test('the prayer is deselected', () async {
+        await coordinator.arm(
+          rules: {Prayer.asr: const OffsetRule(0)},
+          arming: ArmingPeriod.recurring,
+          completionDelayMinutes: 15,
+        );
+        expect(silence.endedEarly, [id]);
+      });
+    });
+
+    test('"End silence now" ends the active window', () async {
+      await armDhuhrAndAsr();
+      await coordinator.setSilence(Prayer.dhuhr, 20);
+      final id = todaysDhuhrWindow();
+      now = dhuhr.add(const Duration(minutes: 1));
+      silence.start(id, dhuhr);
+
+      silence.now = () => now;
+
+      final ended = await coordinator.endSilenceNow();
+
+      expect(silence.endedEarly, [id]);
+      expect(ended?.outcome, SilenceOutcome.restored);
+      expect(ended?.at, now);
+      expect(
+        store.silenceWindowsById[id]!.end?.outcome,
+        SilenceOutcome.restored,
+      );
+      expect((await coordinator.rebuild()).activeSilence, isNull);
+      expect(silence.log, isEmpty);
+
+      // Nothing active: nothing to end.
+      expect(await coordinator.endSilenceNow(), isNull);
+    });
+
+    test('"I prayed" before the action time cancels that silence; during a '
+        'window it never ends it', () async {
+      await armDhuhrAndAsr();
+      await coordinator.setSilence(Prayer.dhuhr, 20);
+      final id = todaysDhuhrWindow();
+      final occurrenceId = store.silenceWindowsById[id]!.occurrenceId;
+
+      await coordinator.recordPrayed(occurrenceId);
+      await coordinator.rebuild();
+      expect(silence.pending, isNot(contains(id)));
+      expect(store.silenceWindowsById, isNot(contains(id)));
+
+      // Tomorrow's Dhuhr: silenced, then "I prayed" mid-window.
+      final tomorrow = silence.pending.entries
+          .where((e) => e.value.startAt.isAfter(dhuhr))
+          .reduce((a, b) => a.value.startAt.isBefore(b.value.startAt) ? a : b);
+      now = tomorrow.value.startAt.add(const Duration(minutes: 1));
+      silence.start(tomorrow.key, tomorrow.value.startAt);
+      await coordinator.rebuild();
+      await coordinator.recordPrayed(
+        store.silenceWindowsById[tomorrow.key]!.occurrenceId,
+      );
+      await coordinator.rebuild();
+      expect(silence.endedEarly, isEmpty);
+      expect(silence.active, contains(tomorrow.key));
     });
   });
 }

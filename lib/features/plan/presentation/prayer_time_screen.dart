@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,7 +11,9 @@ import '../../schedule/presentation/schedule_providers.dart';
 import '../../schedule/presentation/time_format.dart';
 import '../domain/prayer_action_plan.dart';
 import 'plan_widgets.dart';
+import 'plan_providers.dart';
 import 'rule_format.dart';
+import 'silence_screens.dart';
 
 const prayerTimeHeadline = 'When do you want to begin?';
 
@@ -183,6 +186,32 @@ class _PrayerTimeScreenState extends ConsumerState<PrayerTimeScreen> {
                     'stays unchanged.',
                     style: type.body.copyWith(color: colors.textSupport),
                   ),
+                  // Arrival actions act on the phone itself: Android only.
+                  if (defaultTargetPlatform == TargetPlatform.android) ...[
+                    const SizedBox(height: KhushuSpacing.xLarge),
+                    const Divider(height: 1),
+                    KhushuSettingsRow(
+                      key: const Key('arrival-actions'),
+                      label: 'Arrival actions',
+                      support: 'Silence the phone at your action time.',
+                      value: switch (ref.watch(planStatusProvider).value) {
+                        final status? => describeArrivalActions(
+                          status.silence,
+                          widget.prayer,
+                        ),
+                        null => null,
+                      },
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => ArrivalActionsScreen(
+                            prayer: widget.prayer,
+                            actionTime: _actionTime,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: KhushuSpacing.large),
                 ],
               ),

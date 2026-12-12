@@ -27,6 +27,15 @@ final strictLockProvider = Provider<StrictLock>(
   (ref) => throw StateError('strictLockProvider must be overridden.'),
 );
 
+final silenceControlProvider = Provider<SilenceControl>(
+  (ref) => throw StateError('silenceControlProvider must be overridden.'),
+);
+
+final silenceSettingsRepositoryProvider = Provider<SilenceSettingsRepository>(
+  (ref) =>
+      throw StateError('silenceSettingsRepositoryProvider must be overridden.'),
+);
+
 final notificationWordingRepositoryProvider =
     Provider<NotificationWordingRepository>(
       (ref) => throw StateError(
@@ -41,6 +50,8 @@ final planCoordinatorProvider = Provider<PrayerActionPlanCoordinator>(
     occurrences: ref.watch(occurrenceStoreProvider),
     reminders: ref.watch(reminderSchedulerProvider),
     strictLock: ref.watch(strictLockProvider),
+    silence: ref.watch(silenceControlProvider),
+    silenceSettings: ref.watch(silenceSettingsRepositoryProvider),
     wording: ref.watch(notificationWordingRepositoryProvider),
     planner: OccurrencePlanner(
       calculator: ref.watch(calculatorProvider),

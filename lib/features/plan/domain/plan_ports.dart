@@ -7,6 +7,7 @@ import 'notification_wording.dart';
 import 'check_in.dart';
 import 'occurrence.dart';
 import 'prayer_action_plan.dart';
+import 'silence.dart';
 import 'strict_lock.dart';
 
 /// Remembers the lock-screen wording chosen on this device.
@@ -15,6 +16,14 @@ abstract interface class NotificationWordingRepository {
   Future<NotificationWording> load();
 
   Future<void> save(NotificationWording wording);
+}
+
+/// Remembers which prayers silence the phone, on this device only.
+abstract interface class SilenceSettingsRepository {
+  /// The saved settings, or none on.
+  Future<SilenceSettings> load();
+
+  Future<void> save(SilenceSettings settings);
 }
 
 /// Persists the single active plan on this device.
@@ -40,6 +49,9 @@ abstract interface class OccurrenceStore {
   /// Every Strict lock asked for and not since cancelled, past and future.
   Future<List<StrictLockRecord>> strictLocks();
 
+  /// Every silence window planned and not since cancelled, past and future.
+  Future<List<SilenceWindowRecord>> silenceWindows();
+
   /// Applies every change in one transaction.
   Future<void> apply({
     List<OccurrenceSnapshot> addSnapshots = const [],
@@ -50,6 +62,8 @@ abstract interface class OccurrenceStore {
     List<String> markFollowUpOccurrenceIds = const [],
     List<StrictLockRecord> addStrictLocks = const [],
     List<int> removeStrictLockIds = const [],
+    List<SilenceWindowRecord> addSilenceWindows = const [],
+    List<int> removeSilenceWindowIds = const [],
   });
 }
 
@@ -287,4 +301,34 @@ final class StrictLockRequest {
 
   final int id;
   final DateTime at;
+}
+
+/// Android Do Not Disturb, held for a silence window and then put back.
+/// The phone applies and restores each window itself at its times, even
+/// when Khushu' is not running, and logs what it observed.
+abstract interface class SilenceControl {
+  /// Whether the user has given Khushu' Do Not Disturb access. Read live.
+  Future<bool> accessGranted();
+
+  /// Opens the system screen where that access is given.
+  Future<void> openAccessSettings();
+
+  /// Makes [windows] the complete set of windows still to start. A window
+  /// that has already started is never cancelled by this: its end, and the
+  /// restore, always happen.
+  Future<void> scheduleWindows(List<SilenceWindowRequest> windows);
+
+  /// The windows holding the phone quiet right now.
+  Future<List<ActiveSilence>> activeWindows();
+
+  /// Ends window [id] now, restoring the setting from before it, unless
+  /// the person has changed it since.
+  Future<void> endNow(int id);
+
+  /// Starts and ends the phone logged since they were last acknowledged,
+  /// oldest first. Reading removes nothing.
+  Future<List<SilenceReport>> pendingReports();
+
+  /// Removes the reports for these windows and phases once saved.
+  Future<void> acknowledgeReports(List<({int id, String phase})> reports);
 }

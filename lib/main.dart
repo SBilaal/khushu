@@ -5,6 +5,8 @@ import 'package:khushu/app/appearance/appearance_repository.dart';
 import 'package:khushu/app/theme/khushu_font_licenses.dart';
 import 'package:khushu/core/bootstrap.dart';
 import 'package:khushu/features/plan/data/device_admin_strict_lock.dart';
+import 'package:khushu/features/plan/data/device_silence_control.dart';
+import 'package:khushu/features/plan/data/drift_silence_settings_repository.dart';
 import 'package:khushu/features/plan/data/drift_notification_wording_repository.dart';
 import 'package:khushu/features/plan/data/drift_plan_store.dart';
 import 'package:khushu/features/plan/data/local_notification_scheduler.dart';
@@ -35,6 +37,10 @@ Future<void> main() async {
           LocalNotificationScheduler(),
         ),
         strictLockProvider.overrideWithValue(const DeviceAdminStrictLock()),
+        silenceControlProvider.overrideWithValue(const DeviceSilenceControl()),
+        silenceSettingsRepositoryProvider.overrideWithValue(
+          DriftSilenceSettingsRepository(database),
+        ),
         appearanceRepositoryProvider.overrideWithValue(appearance),
         notificationWordingRepositoryProvider.overrideWithValue(
           DriftNotificationWordingRepository(database),

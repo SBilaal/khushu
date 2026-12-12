@@ -14,7 +14,9 @@ import 'package:khushu/features/plan/domain/prayer_action_plan.dart';
 import 'package:khushu/features/plan/presentation/arrival_screen.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/plan/presentation/plan_screen.dart';
+import 'package:khushu/features/plan/presentation/silence_screens.dart';
 import 'package:khushu/features/plan/presentation/strict_arrival_screens.dart';
+import 'package:khushu/features/plan/domain/silence.dart';
 import 'package:khushu/features/plan/presentation/plan_widgets.dart';
 import 'package:khushu/features/schedule/application/prayer_schedule_service.dart';
 import 'package:khushu/features/schedule/domain/calculation_settings.dart';
@@ -160,6 +162,26 @@ class _ScheduleState extends ConsumerState<_Schedule> {
     if (mounted) ref.invalidate(planStatusProvider);
   }
 
+  /// How the last "End silence now" ended, shown until the next silence.
+  SilenceStep? _silenceEnded;
+  var _endingSilence = false;
+
+  Future<void> _endSilence() async {
+    setState(() => _endingSilence = true);
+    SilenceStep? ended;
+    try {
+      ended = await ref.read(planCoordinatorProvider).endSilenceNow();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _endingSilence = false;
+          _silenceEnded = ended;
+        });
+        ref.invalidate(planStatusProvider);
+      }
+    }
+  }
+
   @override
   void dispose() {
     _tick.cancel();
@@ -279,6 +301,15 @@ class _ScheduleState extends ConsumerState<_Schedule> {
             ),
           ),
         ],
+        if (status?.activeSilence != null || _silenceEnded != null) ...[
+          const SizedBox(height: KhushuSpacing.relatedGap),
+          SilenceCard(
+            active: status?.activeSilence,
+            ended: _silenceEnded,
+            wallClock: (utc) => zones.wallClock(schedule.timeZone, utc),
+            onEnd: _endingSilence ? null : _endSilence,
+          ),
+        ],
         ..._planNotes(context, planStatus),
         const SizedBox(height: KhushuSpacing.sectionGap),
         const KhushuSectionHeading(title: 'Today\'s rhythm'),
@@ -393,6 +424,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
                   ref.read(reminderSchedulerProvider).openExactTimingSettings(),
             ),
           ),
+        ?silenceInactiveNote(context, ref, status),
         // Only the repairable state: Discreet is the user's own choice.
         if (status.plan?.tier == InterventionTier.focused &&
             status.notificationsAllowed &&
