@@ -1,4 +1,4 @@
-package com.example.khushu
+package com.hypocretin.khushu
 
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -34,11 +34,11 @@ object Silence {
     private const val KEY_SESSIONS = "sessions"
     private const val KEY_REPORTS = "reports"
     private const val TAG = "KhushuSilence"
-    const val ACTION_START = "com.example.khushu.SILENCE_START"
-    const val ACTION_END = "com.example.khushu.SILENCE_END"
+    const val ACTION_START = "com.hypocretin.khushu.SILENCE_START"
+    const val ACTION_END = "com.hypocretin.khushu.SILENCE_END"
     /** An inexact twin of each end alarm: Android cancels every exact
      *  alarm when exact-alarm access is revoked, and this one survives. */
-    const val ACTION_END_BACKUP = "com.example.khushu.SILENCE_END_BACKUP"
+    const val ACTION_END_BACKUP = "com.hypocretin.khushu.SILENCE_END_BACKUP"
     const val EXTRA_ID = "id"
 
     private data class Window(val start: Long, val end: Long, val level: String)
