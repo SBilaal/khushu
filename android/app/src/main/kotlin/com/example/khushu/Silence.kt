@@ -9,6 +9,7 @@ import android.util.Log
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.SystemClock
+import android.os.UserManager
 import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,6 +28,8 @@ import org.json.JSONObject
  */
 object Silence {
     private const val PREFS = "khushu_silence"
+    private const val PREFS_MOVED = "khushu_silence_moved"
+    private const val KEY_MOVED = "moved"
     private const val KEY_PENDING = "pending"
     private const val KEY_SESSIONS = "sessions"
     private const val KEY_REPORTS = "reports"
@@ -52,8 +55,28 @@ object Silence {
         val boot: Int,
     )
 
-    private fun prefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /**
+     * Kept in device-protected storage, which is readable before the first
+     * unlock after a reboot, so a window can still end on time while the
+     * phone waits at its lock screen. Data from before this moves over on
+     * the first call made while unlocked.
+     */
+    private fun prefs(context: Context): SharedPreferences {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        }
+        val device = context.createDeviceProtectedStorageContext()
+        val unlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
+        if (unlocked) {
+            val marks = device.getSharedPreferences(PREFS_MOVED, Context.MODE_PRIVATE)
+            if (!marks.getBoolean(KEY_MOVED, false) &&
+                device.moveSharedPreferencesFrom(context, PREFS)
+            ) {
+                marks.edit().putBoolean(KEY_MOVED, true).commit()
+            }
+        }
+        return device.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    }
 
     private fun notifications(context: Context) =
         context.getSystemService(NotificationManager::class.java)
