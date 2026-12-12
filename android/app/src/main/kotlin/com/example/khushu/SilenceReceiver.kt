@@ -9,9 +9,17 @@ class SilenceReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra(Silence.EXTRA_ID, -1)
         if (id == -1) return
-        when (intent.action) {
-            Silence.ACTION_START -> Silence.start(context, id)
-            Silence.ACTION_END -> Silence.end(context, id)
-        }
+        // Off the main thread: the start may wait briefly to read back.
+        val result = goAsync()
+        Thread {
+            try {
+                when (intent.action) {
+                    Silence.ACTION_START -> Silence.start(context, id)
+                    Silence.ACTION_END -> Silence.end(context, id)
+                }
+            } finally {
+                result.finish()
+            }
+        }.start()
     }
 }

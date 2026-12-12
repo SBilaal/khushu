@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.content.SharedPreferences
 import android.os.Build
 import org.json.JSONArray
@@ -27,6 +28,7 @@ object Silence {
     private const val KEY_PENDING = "pending"
     private const val KEY_SESSIONS = "sessions"
     private const val KEY_REPORTS = "reports"
+    private const val TAG = "KhushuSilence"
     const val ACTION_START = "com.example.khushu.SILENCE_START"
     const val ACTION_END = "com.example.khushu.SILENCE_END"
     const val EXTRA_ID = "id"
@@ -40,6 +42,7 @@ object Silence {
     private fun notifications(context: Context) =
         context.getSystemService(NotificationManager::class.java)
 
+    @Synchronized
     fun accessGranted(context: Context): Boolean =
         notifications(context).isNotificationPolicyAccessGranted
 
@@ -83,6 +86,7 @@ object Silence {
      * Makes [windows] the complete set still to start. Starts no longer
      * wanted are cancelled; a window already started is left to end.
      */
+    @Synchronized
     fun replacePending(context: Context, windows: Map<Int, Triple<Long, Long, String>>) {
         val active = sessions(context).keys
         val wanted = windows
@@ -94,6 +98,7 @@ object Silence {
     }
 
     /** The windows holding the phone quiet now: id, end and level. */
+    @Synchronized
     fun active(context: Context): List<Map<String, Any>> =
         sessions(context).map { (id, s) ->
             mapOf("id" to id, "endMillis" to s.end, "level" to SilencePolicy.levelOf(s.applied))
@@ -105,6 +110,7 @@ object Silence {
      * rest, and the starts still to come, are set again. A start missed
      * while the phone was off is dropped.
      */
+    @Synchronized
     fun rearm(context: Context) {
         val now = System.currentTimeMillis()
         for ((id, s) in sessions(context)) {
@@ -118,6 +124,7 @@ object Silence {
     // --- the window's start and end ----------------------------------------
 
     /** Window [id]'s start alarm. Repeated or late starts change nothing. */
+    @Synchronized
     fun start(context: Context, id: Int) {
         val window = pending(context)[id] ?: return
         storePending(context, pending(context) - id)
@@ -126,6 +133,7 @@ object Silence {
         fun report(outcome: String, reason: String? = null) =
             log(context, id, "start", now, outcome, reason)
 
+        Log.i(TAG, "start $id: current=${notifications(context).currentInterruptionFilter}")
         if (now >= window.end) return report("skipped", "ended")
         if (!accessGranted(context)) return report("skipped", "noAccess")
         val nm = notifications(context)
@@ -137,18 +145,22 @@ object Silence {
                 } catch (e: SecurityException) {
                     return report("failed", "notPermitted")
                 }
-                // Read back: only a setting the phone shows counts as applied.
-                if (nm.currentInterruptionFilter != decision.level) {
-                    return report("failed", "notApplied")
-                }
+                // The session and its end alarm are kept before the read
+                // back: some phones (HyperOS) apply the change a moment
+                // later, and a setting applied late must still be put back.
+                // The end restores only if the setting is still ours.
                 storeSessions(context, sessions(context) + (id to Session(decision.prior, decision.level, window.end)))
                 setAlarm(context, ACTION_END, id, window.end)
-                report("applied")
+                // Read back: only a setting the phone shows counts as applied.
+                val confirmed = readBack { nm.currentInterruptionFilter == decision.level }
+                Log.i(TAG, "start $id: prior=${decision.prior} applied=${decision.level} confirmed=$confirmed")
+                if (confirmed) report("applied") else report("failed", "notApplied")
             }
         }
     }
 
     /** Ends session [id]: puts back the earlier setting if it is still ours. */
+    @Synchronized
     fun end(context: Context, id: Int) {
         val session = sessions(context)[id] ?: return
         storeSessions(context, sessions(context) - id)
@@ -165,13 +177,26 @@ object Silence {
                 } catch (e: SecurityException) {
                     return log(context, id, "end", now, "failed", "notPermitted")
                 }
+                Log.i(TAG, "end $id: restored ${decision.prior}")
                 log(context, id, "end", now, "restored")
             }
-            SilencePolicy.End.LeaveAlone -> log(context, id, "end", now, "leftAlone", "changedByUser")
+            SilencePolicy.End.LeaveAlone -> {
+                Log.i(TAG, "end $id: left alone")
+                log(context, id, "end", now, "leftAlone", "changedByUser")
+            }
         }
     }
 
     fun endNow(context: Context, id: Int) = end(context, id)
+
+    /** Polls [check] for up to two seconds while the phone catches up. */
+    private fun readBack(check: () -> Boolean): Boolean {
+        repeat(20) {
+            if (check()) return true
+            Thread.sleep(100)
+        }
+        return check()
+    }
 
     // --- alarms ------------------------------------------------------------
 
@@ -222,6 +247,7 @@ object Silence {
     }
 
     /** Every logged start and end, oldest first. Reading removes nothing. */
+    @Synchronized
     fun pendingReports(context: Context): List<Map<String, Any?>> {
         val log = reports(context)
         return (0 until log.length()).map { i ->
@@ -237,6 +263,7 @@ object Silence {
     }
 
     /** Drops the reports Dart has saved, keyed `id:phase`. */
+    @Synchronized
     fun acknowledgeReports(context: Context, keys: Set<String>) {
         val log = reports(context)
         val kept = JSONArray()
