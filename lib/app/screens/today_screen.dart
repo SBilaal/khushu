@@ -438,9 +438,10 @@ class _ScheduleState extends ConsumerState<_Schedule> {
           ),
         ?silenceInactiveNote(context, ref, status),
         // Only the repairable state: Discreet is the user's own choice.
-        if (status.plan?.tier == InterventionTier.focused &&
-            status.notificationsAllowed &&
-            status.wording == NotificationWording.detailed)
+        if (status.plan?.tier
+            case InterventionTier.focused || InterventionTier.strict
+            when status.notificationsAllowed &&
+                status.wording == NotificationWording.detailed)
           FocusedCapabilityNote(status: status),
         if (status.finished)
           note(

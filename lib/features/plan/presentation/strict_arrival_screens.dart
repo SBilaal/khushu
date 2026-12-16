@@ -12,6 +12,7 @@ import '../domain/occurrence.dart';
 import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
 import 'plan_providers.dart';
+import 'plan_widgets.dart';
 import 'rule_format.dart';
 
 /// Arms Strict with the plan being edited. Throws [StrictNotReady] when a
@@ -162,6 +163,12 @@ class _StrictRequirementsScreenState
             color: colors.textSupport,
           ),
         ),
+        // Not a requirement: the lock works without it, but Arrival then
+        // comes as a notification rather than over the lock screen.
+        if (status != null) ...[
+          const SizedBox(height: KhushuSpacing.large),
+          FocusedCapabilityNote(status: status),
+        ],
         if (_error != null) ...[
           const SizedBox(height: KhushuSpacing.relatedGap),
           Text(

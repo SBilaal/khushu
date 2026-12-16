@@ -284,7 +284,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       selected: _tier == tier,
                       onTap: () => setState(() => _tier = tier),
                     ),
-                  if (_tier == InterventionTier.focused)
+                  if (_tier == InterventionTier.focused ||
+                      _tier == InterventionTier.strict)
                     if (ref.watch(planStatusProvider).value case final status?)
                       FocusedCapabilityNote(status: status),
                   if (iPhone)

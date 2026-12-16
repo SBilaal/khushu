@@ -59,7 +59,7 @@ void main() {
   }
 
   const fallback =
-      'Full-screen access is off, so Focused arrives as a high-priority '
+      'Full-screen access is off, so Arrival comes as a high-priority '
       'notification.';
 
   testWidgets('choosing Focused saves it, and where full screen is off the '
@@ -92,6 +92,44 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text(fallback), findsOneWidget);
+  });
+
+  testWidgets('on Xiaomi, a Strict plan names the lock-screen switches on '
+      'Today, and the action opens their page', (tester) async {
+    final reminders = FakeReminderScheduler()
+      ..fullScreen = false
+      ..makerBlocksFullScreen = true;
+    await pumpKhushu(
+      tester,
+      repository: InMemoryProfileRepository(profile),
+      planStore: storeWith(InterventionTier.strict),
+      reminders: reminders,
+    );
+    await tester.pumpAndSettle();
+    final note = find.byKey(const Key('full-screen-off-maker'));
+    await tester.scrollUntilVisible(
+      note,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.textContaining('Show on lock screen'), findsOneWidget);
+    expect(find.byKey(const Key('full-screen-off')), findsNothing);
+    await tapVisible(tester, find.text('Turn both on'));
+    expect(reminders.fullScreenSettingsOpened, 1);
+  });
+
+  testWidgets('on Xiaomi with both switches on, nothing is shown', (
+    tester,
+  ) async {
+    await pumpKhushu(
+      tester,
+      repository: InMemoryProfileRepository(profile),
+      planStore: storeWith(InterventionTier.strict),
+      reminders: FakeReminderScheduler(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('full-screen-off-maker')), findsNothing);
+    expect(find.byKey(const Key('full-screen-off')), findsNothing);
   });
 
   testWidgets('with full screen allowed, Focused needs no note', (
@@ -184,7 +222,7 @@ void main() {
     await openPlan(tester);
     await tester.scrollUntilVisible(
       find.text(
-        'Discreet wording is on, so Focused arrives as a high-priority '
+        'Discreet wording is on, so Arrival comes as a high-priority '
         'notification, not full screen.',
       ),
       200,

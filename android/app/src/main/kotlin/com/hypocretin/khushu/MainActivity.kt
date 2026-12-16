@@ -66,6 +66,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "canUseFullScreenIntent" -> result.success(canUseFullScreenIntent())
+                    "fullScreenBlockedByMaker" -> result.success(fullScreenBlockedByMaker())
                     "backgroundLimits" -> result.success(backgroundLimits())
                     "openBackgroundSettings" -> {
                         openBackgroundSettings(call.arguments as? String)
@@ -178,6 +179,15 @@ class MainActivity : FlutterActivity() {
             (miuiOpAllowed(MIUI_OP_SHOW_WHEN_LOCKED) &&
                 miuiOpAllowed(MIUI_OP_BACKGROUND_START_ACTIVITY)))
     }
+
+    /**
+     * True when Xiaomi's own "Show on lock screen" or "Open new windows
+     * while running in the background" is what blocks the takeover, so the
+     * app can name those switches rather than Android's.
+     */
+    private fun fullScreenBlockedByMaker(): Boolean =
+        isXiaomi() && !(miuiOpAllowed(MIUI_OP_SHOW_WHEN_LOCKED) &&
+            miuiOpAllowed(MIUI_OP_BACKGROUND_START_ACTIVITY))
 
     /** Opens the setting that [canUseFullScreenIntent] found switched off. */
     private fun openFullScreenSettings() {
