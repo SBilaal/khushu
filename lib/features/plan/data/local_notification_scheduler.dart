@@ -259,6 +259,17 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   }
 
   @override
+  Future<bool> fullScreenBlockedByMaker() async {
+    if (_android == null) return false;
+    try {
+      return await _device.invokeMethod<bool>('fullScreenBlockedByMaker') ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
   Future<void> openFullScreenSettings() async {
     if (_android == null) return;
     try {

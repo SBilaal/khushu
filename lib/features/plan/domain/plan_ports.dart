@@ -226,6 +226,11 @@ abstract interface class ReminderScheduler {
   /// intents). Always false on iPhone. Read live.
   Future<bool> fullScreenAllowed();
 
+  /// True when the phone maker's own lock-screen or background-window
+  /// permission (Xiaomi) is what blocks the takeover. Always false
+  /// elsewhere. Read live.
+  Future<bool> fullScreenBlockedByMaker();
+
   /// Opens the setting that grants full-screen reminders.
   Future<void> openFullScreenSettings();
 

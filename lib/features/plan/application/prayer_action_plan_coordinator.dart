@@ -24,6 +24,7 @@ final class PlanStatus {
     required this.notificationsAllowed,
     this.exactTimingAllowed = true,
     this.fullScreenAllowed = false,
+    this.fullScreenBlockedByMaker = false,
     this.wording = NotificationWording.detailed,
     this.backgroundLimits = const {},
     this.deviceAdminActive = false,
@@ -44,6 +45,10 @@ final class PlanStatus {
 
   /// Whether a Focused reminder can take over the screen on this phone.
   final bool fullScreenAllowed;
+
+  /// Whether the phone maker's own permissions (Xiaomi: show on lock
+  /// screen, background windows) are what stop the takeover.
+  final bool fullScreenBlockedByMaker;
 
   final NotificationWording wording;
 
@@ -572,6 +577,7 @@ final class PrayerActionPlanCoordinator {
       notificationsAllowed: await _reminders.notificationsAllowed(),
       exactTimingAllowed: exactTiming,
       fullScreenAllowed: await _reminders.fullScreenAllowed(),
+      fullScreenBlockedByMaker: await _reminders.fullScreenBlockedByMaker(),
       wording: wording,
       backgroundLimits: await _reminders.backgroundLimits(),
       deviceAdminActive: await _strictLock.deviceAdminActive(),

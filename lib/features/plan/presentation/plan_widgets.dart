@@ -199,9 +199,11 @@ class BackgroundLimitNote extends ConsumerWidget {
   }
 }
 
-/// What a Focused plan will actually do on this Android phone, read live,
-/// with the way to change it: nothing when it can take over the screen.
-/// iPhone never takes over, which the plan's tier copy already says.
+/// What a Focused or Strict Arrival will actually do on this Android
+/// phone, read live, with the way to change it: nothing when it can take
+/// over the screen. On Xiaomi it names Xiaomi's own switches, since those
+/// block the takeover even when Android allows it. iPhone never takes
+/// over, which the plan's tier copy already says.
 class FocusedCapabilityNote extends ConsumerWidget {
   const FocusedCapabilityNote({super.key, required this.status});
 
@@ -217,13 +219,26 @@ class FocusedCapabilityNote extends ConsumerWidget {
         const KhushuCapabilityNote(
           key: Key('focused-discreet'),
           text:
-              'Discreet wording is on, so Focused arrives as a high-priority '
+              'Discreet wording is on, so Arrival comes as a high-priority '
               'notification, not full screen.',
+        ),
+      PlanStatus(fullScreenAllowed: false, fullScreenBlockedByMaker: true) =>
+        KhushuCapabilityNote(
+          key: const Key('full-screen-off-maker'),
+          text:
+              'Show on lock screen or Open new windows while running in the '
+              'background is off, so Arrival comes as a notification instead '
+              'of over the lock screen.',
+          action: (
+            label: 'Turn both on',
+            onPressed: () =>
+                ref.read(reminderSchedulerProvider).openFullScreenSettings(),
+          ),
         ),
       PlanStatus(fullScreenAllowed: false) => KhushuCapabilityNote(
         key: const Key('full-screen-off'),
         text:
-            'Full-screen access is off, so Focused arrives as a high-priority '
+            'Full-screen access is off, so Arrival comes as a high-priority '
             'notification.',
         action: (
           label: 'Allow full screen',
