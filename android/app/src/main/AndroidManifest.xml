@@ -11,7 +11,7 @@
     <!-- Silence at salah: Do Not Disturb, granted by the user in settings. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     <application
-        android:label="khushu"
+        android:label="khushu\'"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
