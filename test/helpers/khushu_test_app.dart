@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khushu/app/app.dart';
 import 'package:khushu/app/appearance/appearance_repository.dart';
+import 'package:khushu/features/onboarding/onboarding_repository.dart';
 import 'package:khushu/features/plan/domain/plan_ports.dart';
 import 'package:khushu/features/plan/presentation/plan_providers.dart';
 import 'package:khushu/features/schedule/domain/city_record.dart';
@@ -52,6 +53,25 @@ final class InMemoryAppearanceRepository implements AppearanceRepository {
   Future<void> save(ThemeMode mode) async => saved = mode;
 }
 
+/// Keeps the onboarding flags in memory. Seen by default, so tests that
+/// aren't about onboarding start where they always have.
+final class InMemoryOnboardingRepository implements OnboardingRepository {
+  InMemoryOnboardingRepository({this.introSeen = true, this.tourSeen = true});
+
+  bool introSeen;
+  bool tourSeen;
+
+  @override
+  Future<OnboardingState> load() async =>
+      (introSeen: introSeen, tourSeen: tourSeen);
+
+  @override
+  Future<void> markIntroSeen() async => introSeen = true;
+
+  @override
+  Future<void> setTourSeen(bool seen) async => tourSeen = seen;
+}
+
 /// A fixed instant: 09:00 UTC on Sunday 15 November 2026.
 final testNow = DateTime.utc(2026, 11, 15, 9);
 
@@ -67,6 +87,7 @@ Widget khushuTestApp({
   InMemorySilenceSettingsRepository? silenceSettings,
   AppearanceRepository? appearance,
   NotificationWordingRepository? wording,
+  OnboardingRepository? onboarding,
   DateTime? now,
   DateTime Function()? clock,
   ThemeMode themeMode = ThemeMode.light,
@@ -103,6 +124,9 @@ Widget khushuTestApp({
       notificationWordingRepositoryProvider.overrideWithValue(
         wording ?? InMemoryNotificationWordingRepository(),
       ),
+      onboardingRepositoryProvider.overrideWithValue(
+        onboarding ?? InMemoryOnboardingRepository(),
+      ),
     ],
     child: KhushuApp(themeMode: themeMode),
   );
@@ -119,6 +143,7 @@ Future<void> pumpKhushu(
   InMemorySilenceSettingsRepository? silenceSettings,
   AppearanceRepository? appearance,
   NotificationWordingRepository? wording,
+  OnboardingRepository? onboarding,
   DateTime? now,
   DateTime Function()? clock,
   ThemeMode themeMode = ThemeMode.light,
@@ -133,6 +158,7 @@ Future<void> pumpKhushu(
       silenceSettings: silenceSettings,
       appearance: appearance,
       wording: wording,
+      onboarding: onboarding,
       now: now,
       clock: clock,
       themeMode: themeMode,

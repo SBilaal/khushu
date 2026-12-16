@@ -4,6 +4,7 @@ import 'package:khushu/app/app.dart';
 import 'package:khushu/app/appearance/appearance_repository.dart';
 import 'package:khushu/app/theme/khushu_font_licenses.dart';
 import 'package:khushu/core/bootstrap.dart';
+import 'package:khushu/features/onboarding/onboarding_repository.dart';
 import 'package:khushu/features/plan/data/device_admin_strict_lock.dart';
 import 'package:khushu/features/plan/data/device_silence_control.dart';
 import 'package:khushu/features/plan/data/drift_silence_settings_repository.dart';
@@ -42,6 +43,9 @@ Future<void> main() async {
           DriftSilenceSettingsRepository(database),
         ),
         appearanceRepositoryProvider.overrideWithValue(appearance),
+        onboardingRepositoryProvider.overrideWithValue(
+          DriftOnboardingRepository(database),
+        ),
         notificationWordingRepositoryProvider.overrideWithValue(
           DriftNotificationWordingRepository(database),
         ),

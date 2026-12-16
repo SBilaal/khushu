@@ -23,25 +23,90 @@ import 'package:khushu/features/schedule/domain/calculation_settings.dart';
 import 'package:khushu/features/schedule/domain/daily_schedule.dart';
 import 'package:khushu/features/schedule/presentation/schedule_providers.dart';
 import 'package:khushu/features/schedule/presentation/time_format.dart';
+import 'package:khushu/features/onboarding/intro_screen.dart';
+import 'package:khushu/features/onboarding/onboarding_repository.dart';
+import 'package:khushu/features/onboarding/today_tour.dart';
 
 /// The greeting shown while signed out (visual guideline, adaptation 3).
 const todayGreeting = 'Assalamu alaikum.';
 
-/// Today (mockup `1a`): the next prayer, today's rhythm of the five prayers
-/// with their factual status, or the first step of setup.
-class TodayScreen extends ConsumerWidget {
+/// The controls the first-use tour points at.
+typedef _TourTargets = ({
+  GlobalKey nextPrayer,
+  GlobalKey viewPlan,
+  GlobalKey prayers,
+  GlobalKey history,
+});
+
+/// Today (mockup `1a`): the next prayer, today's five prayers with their
+/// factual status, or the first step of setup. On first launch the intro
+/// comes first, and once the first plan is saved, a short tour.
+class TodayScreen extends ConsumerStatefulWidget {
   const TodayScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends ConsumerState<TodayScreen> {
+  final _TourTargets _targets = (
+    nextPrayer: GlobalKey(debugLabel: 'tour-next-prayer'),
+    viewPlan: GlobalKey(debugLabel: 'tour-view-plan'),
+    prayers: GlobalKey(debugLabel: 'tour-prayers'),
+    history: GlobalKey(debugLabel: 'tour-history'),
+  );
+
+  /// Set once the tour ends, so it goes at once while the flag saves.
+  var _tourDone = false;
+
+  Future<void> _finishIntro({required bool setup}) async {
+    await ref.read(onboardingRepositoryProvider).markIntroSeen();
+    ref.invalidate(onboardingProvider);
+    if (setup && mounted) await Navigator.of(context).pushNamed('/setup');
+  }
+
+  Future<void> _finishTour() async {
+    setState(() => _tourDone = true);
+    await ref.read(onboardingRepositoryProvider).setTourSeen(true);
+    ref.invalidate(onboardingProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final today = ref.watch(todayScheduleProvider);
-    return Scaffold(
+    final onboarding = ref.watch(onboardingProvider);
+    // Unreadable flags count as seen: nothing is worse than an intro that
+    // keeps coming back.
+    final seen =
+        onboarding.value ??
+        (onboarding.hasError ? (introSeen: true, tourSeen: true) : null);
+    if (today case AsyncData(value: null)) {
+      if (seen == null) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      if (!seen.introSeen) {
+        return IntroScreen(
+          onFinish: () => _finishIntro(setup: true),
+          onSkip: () => _finishIntro(setup: false),
+        );
+      }
+    }
+    if (seen != null && !seen.tourSeen) _tourDone = false;
+    final touring =
+        !_tourDone &&
+        seen != null &&
+        !seen.tourSeen &&
+        today.value != null &&
+        ref.watch(planStatusProvider).value?.plan != null &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    final scaffold = Scaffold(
       appBar: AppBar(
         centerTitle: false,
         titleSpacing: KhushuSpacing.pageInset,
         title: const KhushuWordmark(variant: KhushuWordmarkVariant.dot),
         actions: [
           IconButton(
+            key: _targets.history,
             tooltip: 'Habit history',
             icon: const Icon(Icons.history),
             onPressed: () => Navigator.of(context).pushNamed('/history'),
@@ -60,10 +125,44 @@ class TodayScreen extends ConsumerWidget {
           error: (_, _) => const _Message(
             'Your saved schedule could not be opened on this phone.',
           ),
-          data: (value) =>
-              value == null ? const _Welcome() : _Schedule(today: value),
+          data: (value) => value == null
+              ? const _Welcome()
+              : _Schedule(today: value, targets: _targets),
         ),
       ),
+    );
+    if (!touring) return scaffold;
+    return Stack(
+      children: [
+        scaffold,
+        Positioned.fill(
+          child: TodayTour(
+            tips: [
+              (
+                target: _targets.nextPrayer,
+                text: 'Your next prayer, and when you\'ll be called to it.',
+              ),
+              (
+                target: _targets.viewPlan,
+                text:
+                    'Change your times, how you\'re called, or turn '
+                    'reminders off here.',
+              ),
+              (
+                target: _targets.prayers,
+                text:
+                    'Today\'s prayers. After praying, you can note it with '
+                    'I prayed. No reply is fine too.',
+              ),
+              (
+                target: _targets.history,
+                text: 'What happened, day by day. Only facts, never a score.',
+              ),
+            ],
+            onDone: _finishTour,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -121,9 +220,10 @@ class _Welcome extends StatelessWidget {
 }
 
 class _Schedule extends ConsumerStatefulWidget {
-  const _Schedule({required this.today});
+  const _Schedule({required this.today, required this.targets});
 
   final TodaySchedule today;
+  final _TourTargets targets;
 
   @override
   ConsumerState<_Schedule> createState() => _ScheduleState();
@@ -259,7 +359,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         ) ??
         false;
 
-    // Check-ins still open from earlier days; today's appear in the rhythm.
+    // Check-ins still open from earlier days; today's appear in Today's prayers.
     final earlierOpen = [
       for (final e
           in ref.watch(openCheckInsProvider).value ??
@@ -290,15 +390,19 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         if (remindersOff)
           _RemindersOffCard(onTurnOn: _turnOnNotifications)
         else
-          KhushuNextPrayerCard(
-            key: const Key('next-prayer'),
-            prayer: nextPrayer.label,
-            time: clock(nextAt),
-            detail: detail,
-            actionLabel: status?.plan == null
-                ? 'Set up reminders'
-                : 'View plan',
-            onAction: planStatus.isLoading ? null : () => _openPlan(status),
+          KeyedSubtree(
+            key: widget.targets.nextPrayer,
+            child: KhushuNextPrayerCard(
+              key: const Key('next-prayer'),
+              actionKey: widget.targets.viewPlan,
+              prayer: nextPrayer.label,
+              time: clock(nextAt),
+              detail: detail,
+              actionLabel: status?.plan == null
+                  ? 'Set up reminders'
+                  : 'View plan',
+              onAction: planStatus.isLoading ? null : () => _openPlan(status),
+            ),
           ),
         if (status != null && status.strictDisarmed) ...[
           const SizedBox(height: KhushuSpacing.relatedGap),
@@ -324,7 +428,10 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         ],
         ..._planNotes(context, planStatus),
         const SizedBox(height: KhushuSpacing.sectionGap),
-        const KhushuSectionHeading(title: 'Today\'s rhythm'),
+        KeyedSubtree(
+          key: widget.targets.prayers,
+          child: const KhushuSectionHeading(title: 'Today\'s prayers'),
+        ),
         const Divider(),
         for (final prayer in Prayer.values)
           _rhythmRow(

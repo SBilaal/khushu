@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
+import 'package:khushu/app/theme/khushu_palette.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
 
 /// How the `khushu'` wordmark is set.
@@ -139,4 +140,65 @@ class _OrbitPainter extends CustomPainter {
   @override
   bool shouldRepaint(_OrbitPainter old) =>
       old.outer != outer || old.inner != inner || old.insets != insets;
+}
+
+/// The khushu' symbol, "The five · sujūd": five points as one person in
+/// sujūd, with only the head in colour (docs/brand). Drawn, not loaded, so
+/// it stays sharp at any size and follows the appearance.
+class KhushuSymbol extends StatelessWidget {
+  const KhushuSymbol({super.key, this.width = 84});
+
+  /// The symbol keeps its 84 × 48 proportions.
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final night = Theme.of(context).brightness == Brightness.dark;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: width,
+        height: width * 48 / 84,
+        child: CustomPaint(
+          painter: _SymbolPainter(
+            body: night ? KhushuPalette.paper : KhushuPalette.pine,
+            head: night ? KhushuPalette.sage : KhushuPalette.moss,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SymbolPainter extends CustomPainter {
+  const _SymbolPainter({required this.body, required this.head});
+
+  final Color body;
+  final Color head;
+
+  // Centre and radius in the master SVG's viewBox (8 26 84 48).
+  static const _body = [
+    (16.0, 66.5, 5.5),
+    (36.0, 65.5, 6.5),
+    (42.0, 36.0, 8.0),
+    (62.0, 48.0, 8.0),
+  ];
+  static const _head = (80.0, 62.0, 10.0);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 84;
+    void dot((double, double, double) c, Color color) => canvas.drawCircle(
+      Offset((c.$1 - 8) * scale, (c.$2 - 26) * scale),
+      c.$3 * scale,
+      Paint()..color = color,
+    );
+    for (final c in _body) {
+      dot(c, body);
+    }
+    dot(_head, head);
+  }
+
+  @override
+  bool shouldRepaint(_SymbolPainter old) =>
+      old.body != body || old.head != head;
 }
