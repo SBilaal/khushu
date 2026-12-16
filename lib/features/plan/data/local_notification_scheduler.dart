@@ -69,7 +69,9 @@ final class LocalNotificationScheduler implements ReminderScheduler {
   Future<void> _init() => _ready ??= _plugin
       .initialize(
         settings: InitializationSettings(
-          android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: const AndroidInitializationSettings(
+            '@drawable/ic_stat_khushu',
+          ),
           iOS: DarwinInitializationSettings(
             requestAlertPermission: false,
             requestBadgePermission: false,
