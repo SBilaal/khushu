@@ -31,12 +31,7 @@ import 'package:khushu/features/onboarding/today_tour.dart';
 const todayGreeting = 'Assalamu alaikum.';
 
 /// The controls the first-use tour points at.
-typedef _TourTargets = ({
-  GlobalKey nextPrayer,
-  GlobalKey viewPlan,
-  GlobalKey prayers,
-  GlobalKey history,
-});
+typedef _TourTargets = ({GlobalKey nextPrayer, GlobalKey viewPlan});
 
 /// Today (mockup `1a`): the next prayer, today's five prayers with their
 /// factual status, or the first step of setup. On first launch the intro
@@ -52,8 +47,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   final _TourTargets _targets = (
     nextPrayer: GlobalKey(debugLabel: 'tour-next-prayer'),
     viewPlan: GlobalKey(debugLabel: 'tour-view-plan'),
-    prayers: GlobalKey(debugLabel: 'tour-prayers'),
-    history: GlobalKey(debugLabel: 'tour-history'),
   );
 
   /// Set once the tour ends, so it goes at once while the flag saves.
@@ -106,7 +99,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         title: const KhushuWordmark(variant: KhushuWordmarkVariant.dot),
         actions: [
           IconButton(
-            key: _targets.history,
             tooltip: 'Habit history',
             icon: const Icon(Icons.history),
             onPressed: () => Navigator.of(context).pushNamed('/history'),
@@ -140,23 +132,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             tips: [
               (
                 target: _targets.nextPrayer,
-                text: 'Your next prayer, and when you\'ll be called to it.',
+                text: 'Your next prayer, and when you\'ll be reminded.',
               ),
               (
                 target: _targets.viewPlan,
                 text:
-                    'Change your times, how you\'re called, or turn '
+                    'Change your times, how you\'re reminded, or turn '
                     'reminders off here.',
-              ),
-              (
-                target: _targets.prayers,
-                text:
-                    'Today\'s prayers. After praying, you can note it with '
-                    'I prayed. No reply is fine too.',
-              ),
-              (
-                target: _targets.history,
-                text: 'What happened, day by day. Only facts, never a score.',
               ),
             ],
             onDone: _finishTour,
@@ -428,27 +410,19 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         ],
         ..._planNotes(context, planStatus),
         const SizedBox(height: KhushuSpacing.sectionGap),
-        KeyedSubtree(
-          key: widget.targets.prayers,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const KhushuSectionHeading(title: 'Today\'s prayers'),
-              const Divider(),
-              for (final prayer in Prayer.values)
-                _rhythmRow(
-                  prayer: prayer,
-                  time: clock(schedule[prayer.time]),
-                  entry: entryFor(prayer),
-                  arrived: !schedule[prayer.time].isAfter(now),
-                  remindedLater: remindedLaterToday(prayer),
-                  // Until the plan and history load, a begun prayer's state
-                  // is unknown, not "No reminder".
-                  known: history != null && status != null,
-                ),
-            ],
+        const KhushuSectionHeading(title: 'Today\'s prayers'),
+        const Divider(),
+        for (final prayer in Prayer.values)
+          _rhythmRow(
+            prayer: prayer,
+            time: clock(schedule[prayer.time]),
+            entry: entryFor(prayer),
+            arrived: !schedule[prayer.time].isAfter(now),
+            remindedLater: remindedLaterToday(prayer),
+            // Until the plan and history load, a begun prayer's state is
+            // unknown, not "No reminder".
+            known: history != null && status != null,
           ),
-        ),
         if (earlierOpen.isNotEmpty) ...[
           const SizedBox(height: KhushuSpacing.sectionGap),
           const KhushuSectionHeading(title: 'Awaiting check-in'),
@@ -530,7 +504,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
       data: (status) => [
         if (status.strictArmed)
           note(
-            'Strict Arrival is armed. The screen locks once at each '
+            'Strict mode is armed. The screen locks once at each '
             'reminder.',
             key: const Key('strict-armed'),
           ),
@@ -640,7 +614,7 @@ class _StrictDisarmedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const KhushuEyebrow(
-            'Strict Arrival disarmed',
+            'Strict mode disarmed',
             tone: KhushuEyebrowTone.focus,
           ),
           const SizedBox(height: 10),
@@ -661,7 +635,7 @@ class _StrictDisarmedCard extends StatelessWidget {
               foregroundColor: colors.arrivalActionText,
             ),
             onPressed: onRepair,
-            child: const Text('Repair Strict Arrival'),
+            child: const Text('Repair Strict mode'),
           ),
         ],
       ),

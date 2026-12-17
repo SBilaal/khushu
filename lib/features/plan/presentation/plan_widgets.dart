@@ -219,7 +219,7 @@ class FocusedCapabilityNote extends ConsumerWidget {
         const KhushuCapabilityNote(
           key: Key('focused-discreet'),
           text:
-              'Discreet wording is on, so Arrival comes as a high-priority '
+              'Discreet wording is on, so reminders come as a high-priority '
               'notification, not full screen.',
         ),
       PlanStatus(fullScreenAllowed: false, fullScreenBlockedByMaker: true) =>
@@ -227,7 +227,7 @@ class FocusedCapabilityNote extends ConsumerWidget {
           key: const Key('full-screen-off-maker'),
           text:
               'Show on lock screen or Open new windows while running in the '
-              'background is off, so Arrival comes as a notification instead '
+              'background is off, so reminders come as a notification instead '
               'of over the lock screen.',
           action: (
             label: 'Turn both on',
@@ -238,7 +238,7 @@ class FocusedCapabilityNote extends ConsumerWidget {
       PlanStatus(fullScreenAllowed: false) => KhushuCapabilityNote(
         key: const Key('full-screen-off'),
         text:
-            'Full-screen access is off, so Arrival comes as a high-priority '
+            'Full-screen access is off, so reminders come as a high-priority '
             'notification.',
         action: (
           label: 'Allow full screen',

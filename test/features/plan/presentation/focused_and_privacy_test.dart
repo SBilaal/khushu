@@ -59,7 +59,7 @@ void main() {
   }
 
   const fallback =
-      'Full-screen access is off, so Arrival comes as a high-priority '
+      'Full-screen access is off, so reminders come as a high-priority '
       'notification.';
 
   testWidgets('choosing Focused saves it, and where full screen is off the '
@@ -222,7 +222,7 @@ void main() {
     await openPlan(tester);
     await tester.scrollUntilVisible(
       find.text(
-        'Discreet wording is on, so Arrival comes as a high-priority '
+        'Discreet wording is on, so reminders come as a high-priority '
         'notification, not full screen.',
       ),
       200,

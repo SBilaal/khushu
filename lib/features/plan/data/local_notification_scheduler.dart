@@ -36,7 +36,7 @@ final class LocalNotificationScheduler implements ReminderScheduler {
     id: 'focused-reminders',
     name: 'Focused reminders',
     description:
-        'Focused Arrival: full screen where allowed, otherwise a '
+        'Focused reminders: full screen where allowed, otherwise a '
         'high-priority notification.',
     importance: Importance.max,
     priority: Priority.max,

@@ -41,7 +41,7 @@ void main() {
         tourSeen: false,
       );
       await pumpKhushu(tester, onboarding: onboarding);
-      expect(find.text('Arrive at each prayer.'), findsOneWidget);
+      expect(find.text('Come to each prayer ready.'), findsOneWidget);
       expect(
         find.textContaining('stillness and presence', findRichText: true),
         findsOneWidget,
@@ -63,7 +63,7 @@ void main() {
       // Backing out of step 1 lands on the welcome, not the intro.
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(find.text('Arrive at each prayer.'), findsNothing);
+      expect(find.text('Come to each prayer ready.'), findsNothing);
       expect(find.text('Get started'), findsOneWidget);
     });
 
@@ -83,7 +83,7 @@ void main() {
         repository: InMemoryProfileRepository(profile),
         onboarding: InMemoryOnboardingRepository(introSeen: false),
       );
-      expect(find.text('Arrive at each prayer.'), findsNothing);
+      expect(find.text('Come to each prayer ready.'), findsNothing);
     });
 
     testWidgets('on iPhone, page 2 leaves out Strict and silence', (
@@ -129,7 +129,7 @@ void main() {
   });
 
   group('tour', () {
-    testWidgets('with a plan and the tour unseen, four tips run in order '
+    testWidgets('with a plan and the tour unseen, two tips run in order '
         'and Done saves it as seen', (tester) async {
       final onboarding = InMemoryOnboardingRepository(tourSeen: false);
       await pumpKhushu(
@@ -139,15 +139,10 @@ void main() {
         onboarding: onboarding,
       );
       await tester.pumpAndSettle();
-      final tips = [
-        'Your next prayer',
-        'Change your times',
-        'Today\'s prayers.',
-        'What happened, day by day.',
-      ];
+      final tips = ['Your next prayer', 'Change your times'];
       for (final (i, tip) in tips.indexed) {
         expect(find.textContaining(tip), findsOneWidget, reason: tip);
-        expect(find.text('${i + 1} / 4'), findsOneWidget);
+        expect(find.text('${i + 1} / 2'), findsOneWidget);
         await tester.tap(find.byKey(const Key('tour-next')));
         await tester.pumpAndSettle();
       }

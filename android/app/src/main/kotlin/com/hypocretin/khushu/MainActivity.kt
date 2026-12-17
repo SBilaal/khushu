@@ -158,7 +158,7 @@ class MainActivity : FlutterActivity() {
                     .putExtra(
                         DevicePolicyManager.EXTRA_ADD_EXPLANATION,
                         "Khushu' uses this only to lock the screen at the prayer " +
-                            "times you arm Strict Arrival for. It never sees your " +
+                            "times you arm Strict mode for. It never sees your " +
                             "PIN, pattern or fingerprint.",
                     ),
             ),

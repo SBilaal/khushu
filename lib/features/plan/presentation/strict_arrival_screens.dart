@@ -45,7 +45,7 @@ class StrictIntroScreen extends StatelessWidget {
     return _StrictPage(
       step: 1,
       body: [
-        const KhushuEyebrow('Strict Arrival'),
+        const KhushuEyebrow('Strict mode'),
         const SizedBox(height: KhushuSpacing.small),
         const _Headline('A lock you', 'choose.'),
         const SizedBox(height: KhushuSpacing.large),
@@ -121,7 +121,7 @@ class _StrictRequirementsScreenState
       if (mounted) {
         setState(() {
           _arming = false;
-          _error = 'Strict Arrival could not be armed. Please try again.';
+          _error = 'Strict mode could not be armed. Please try again.';
         });
       }
       return;
@@ -194,7 +194,7 @@ class _StrictRequirementsScreenState
         const SizedBox(height: KhushuSpacing.small),
         FilledButton(
           onPressed: left == 0 && !_arming ? _arm : null,
-          child: const Text('Arm Strict Arrival'),
+          child: const Text('Arm Strict mode'),
         ),
       ],
     );
@@ -220,9 +220,9 @@ class StrictArmedScreen extends ConsumerWidget {
       step: 3,
       showBack: false,
       body: [
-        const KhushuEyebrow('Strict Arrival'),
+        const KhushuEyebrow('Strict mode'),
         const SizedBox(height: KhushuSpacing.small),
-        const _Headline('Strict Arrival\nis', 'armed.'),
+        const _Headline('Strict mode\nis', 'armed.'),
         const SizedBox(height: KhushuSpacing.xLarge),
         if (next != null)
           _FocusCard(
@@ -337,9 +337,9 @@ class _StrictRepairScreenState extends ConsumerState<StrictRepairScreen> {
         : StrictRequirement.values.firstWhere(missing.contains);
     return _StrictPage(
       body: [
-        const KhushuEyebrow('Strict Arrival'),
+        const KhushuEyebrow('Strict mode'),
         const SizedBox(height: KhushuSpacing.small),
-        const _Headline('Strict Arrival\nis', 'disarmed.'),
+        const _Headline('Strict mode\nis', 'disarmed.'),
         const SizedBox(height: KhushuSpacing.xLarge),
         if (cause != null)
           _FocusCard(
@@ -383,7 +383,7 @@ class _StrictRepairScreenState extends ConsumerState<StrictRepairScreen> {
           onPressed: missing != null && missing.isEmpty && !_busy
               ? () => _changeTier(InterventionTier.strict)
               : null,
-          child: const Text('Arm Strict Arrival'),
+          child: const Text('Arm Strict mode'),
         ),
         TextButton(
           onPressed: _busy ? null : () => _changeTier(InterventionTier.focused),

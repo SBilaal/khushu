@@ -128,7 +128,10 @@ class IntroTiersArt extends StatelessWidget {
   /// The tiers on this platform, in the approved wording.
   static List<IntroTier> get forPlatform => [
     (name: 'Gentle', caption: 'A notification.'),
-    (name: 'Focused', caption: 'A full screen that asks you to arrive.'),
+    (
+      name: 'Focused',
+      caption: 'A full screen that asks you to stop and get ready.',
+    ),
     if (defaultTargetPlatform == TargetPlatform.android)
       (name: 'Strict', caption: 'The same, and the screen locks once.'),
   ];

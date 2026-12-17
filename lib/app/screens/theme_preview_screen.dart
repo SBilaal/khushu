@@ -96,7 +96,7 @@ class ThemePreviewScreen extends StatelessWidget {
             const SizedBox(height: KhushuSpacing.small),
             const FilledButton(onPressed: null, child: Text('Disabled action')),
             const SizedBox(height: KhushuSpacing.chapterGap),
-            Text('Arrival', style: type.titleSection),
+            Text('Reminder screen', style: type.titleSection),
             const SizedBox(height: KhushuSpacing.relatedGap),
             Container(
               padding: const EdgeInsets.all(KhushuSpacing.xLarge),
@@ -115,7 +115,7 @@ class ThemePreviewScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: KhushuSpacing.relatedGap),
                   Text(
-                    'A quiet arrival surface in both appearances.',
+                    'A quiet reminder surface in both appearances.',
                     style: type.body.copyWith(color: colors.arrivalTextMuted),
                   ),
                 ],

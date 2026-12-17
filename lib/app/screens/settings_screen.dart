@@ -58,7 +58,7 @@ class SettingsScreen extends ConsumerWidget {
         builder: (context) => AlertDialog(
           title: const Text('Turn off Device Admin?'),
           content: const Text(
-            'Strict Arrival will disarm. Your reminders still arrive, as '
+            'Strict mode will disarm. Your reminders still arrive, as '
             'Focused.',
           ),
           actions: [
@@ -162,7 +162,7 @@ class SettingsScreen extends ConsumerWidget {
                 KhushuSettingsRow(
                   key: const Key('device-admin-row'),
                   label: 'Device Admin',
-                  support: 'Lets Khushu\' lock the screen for Strict Arrival.',
+                  support: 'Lets Khushu\' lock the screen for Strict mode.',
                   value: 'On',
                   trailing: TextButton(
                     onPressed: () => _turnOffDeviceAdmin(context, ref, plan),

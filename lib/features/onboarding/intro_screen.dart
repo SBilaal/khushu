@@ -110,14 +110,14 @@ class _IntroScreenState extends State<IntroScreen> {
                     key: const Key('intro-1'),
                     art: compact ? null : const IntroArrivalArt(),
                     roundArt: true,
-                    headline: 'Arrive at each prayer.',
+                    headline: 'Come to each prayer ready.',
                     body: const [
                       _Para.rich([
                         _Run('Khushūʿ', term: true),
                         _Run(
                           ' is stillness and presence in salah. Khushu\' '
-                          'helps you set down what you\'re doing and come to '
-                          'the prayer on time, ready.',
+                          'helps you set down what you\'re doing in good '
+                          'time, so you pray unhurried.',
                         ),
                       ]),
                       _Para('The rest of the day, it stays quiet.'),
@@ -132,7 +132,7 @@ class _IntroScreenState extends State<IntroScreen> {
                       _Para(
                         'For each prayer, pick when you want to begin getting '
                         'ready: at its time, or a few minutes after. Then '
-                        'choose how you\'re called${compact ? ':' : '.'}',
+                        'choose how you\'re reminded${compact ? ':' : '.'}',
                       ),
                       if (compact)
                         for (final tier in tiers)

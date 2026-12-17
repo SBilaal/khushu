@@ -192,7 +192,7 @@ class _PrayerTimeScreenState extends ConsumerState<PrayerTimeScreen> {
                     const Divider(height: 1),
                     KhushuSettingsRow(
                       key: const Key('arrival-actions'),
-                      label: 'Arrival actions',
+                      label: 'With the reminder',
                       support: 'Silence the phone at your action time.',
                       value: switch (ref.watch(planStatusProvider).value) {
                         final status? => describeArrivalActions(
