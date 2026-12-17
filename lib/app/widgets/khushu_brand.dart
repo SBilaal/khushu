@@ -146,14 +146,24 @@ class _OrbitPainter extends CustomPainter {
 /// sujūd, with only the head in colour (docs/brand). Drawn, not loaded, so
 /// it stays sharp at any size and follows the appearance.
 class KhushuSymbol extends StatelessWidget {
-  const KhushuSymbol({super.key, this.width = 84});
+  const KhushuSymbol({
+    super.key,
+    this.width = 84,
+    this.tone = KhushuBrandTone.standard,
+  });
 
   /// The symbol keeps its 84 × 48 proportions.
   final double width;
 
+  /// On the arrival (deep pine) surface the body is paper and the head sage
+  /// in both appearances.
+  final KhushuBrandTone tone;
+
   @override
   Widget build(BuildContext context) {
-    final night = Theme.of(context).brightness == Brightness.dark;
+    final night =
+        tone == KhushuBrandTone.arrival ||
+        Theme.of(context).brightness == Brightness.dark;
     return ExcludeSemantics(
       child: SizedBox(
         width: width,

@@ -430,20 +430,25 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         const SizedBox(height: KhushuSpacing.sectionGap),
         KeyedSubtree(
           key: widget.targets.prayers,
-          child: const KhushuSectionHeading(title: 'Today\'s prayers'),
-        ),
-        const Divider(),
-        for (final prayer in Prayer.values)
-          _rhythmRow(
-            prayer: prayer,
-            time: clock(schedule[prayer.time]),
-            entry: entryFor(prayer),
-            arrived: !schedule[prayer.time].isAfter(now),
-            remindedLater: remindedLaterToday(prayer),
-            // Until the plan and history load, a begun prayer's state is
-            // unknown, not "No reminder".
-            known: history != null && status != null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const KhushuSectionHeading(title: 'Today\'s prayers'),
+              const Divider(),
+              for (final prayer in Prayer.values)
+                _rhythmRow(
+                  prayer: prayer,
+                  time: clock(schedule[prayer.time]),
+                  entry: entryFor(prayer),
+                  arrived: !schedule[prayer.time].isAfter(now),
+                  remindedLater: remindedLaterToday(prayer),
+                  // Until the plan and history load, a begun prayer's state
+                  // is unknown, not "No reminder".
+                  known: history != null && status != null,
+                ),
+            ],
           ),
+        ),
         if (earlierOpen.isNotEmpty) ...[
           const SizedBox(height: KhushuSpacing.sectionGap),
           const KhushuSectionHeading(title: 'Awaiting check-in'),

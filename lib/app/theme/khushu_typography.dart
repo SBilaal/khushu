@@ -67,6 +67,8 @@ class KhushuTypography extends ThemeExtension<KhushuTypography> {
     ),
     bodyLarge: TextStyle(
       fontFamily: 'Plus Jakarta Sans',
+      // The sans lacks ʿ (U+02BF), as in Shafiʿi; Literata has it.
+      fontFamilyFallback: ['Literata'],
       fontSize: 16,
       height: 24 / 16,
       fontWeight: FontWeight.w400,
@@ -74,6 +76,8 @@ class KhushuTypography extends ThemeExtension<KhushuTypography> {
     ),
     body: TextStyle(
       fontFamily: 'Plus Jakarta Sans',
+      // The sans lacks ʿ (U+02BF), as in Shafiʿi; Literata has it.
+      fontFamilyFallback: ['Literata'],
       fontSize: 14,
       height: 20 / 14,
       fontWeight: FontWeight.w400,
@@ -81,6 +85,8 @@ class KhushuTypography extends ThemeExtension<KhushuTypography> {
     ),
     label: TextStyle(
       fontFamily: 'Plus Jakarta Sans',
+      // The sans lacks ʿ (U+02BF), as in Shafiʿi; Literata has it.
+      fontFamilyFallback: ['Literata'],
       fontSize: 12,
       height: 16 / 12,
       fontWeight: FontWeight.w600,
@@ -88,6 +94,7 @@ class KhushuTypography extends ThemeExtension<KhushuTypography> {
     ),
     meta: TextStyle(
       fontFamily: 'DM Mono',
+      fontFamilyFallback: ['Literata'],
       fontSize: 11,
       height: 16 / 11,
       fontWeight: FontWeight.w500,
@@ -95,6 +102,7 @@ class KhushuTypography extends ThemeExtension<KhushuTypography> {
     ),
     eyebrow: TextStyle(
       fontFamily: 'DM Mono',
+      fontFamilyFallback: ['Literata'],
       fontSize: 11,
       height: 16 / 11,
       fontWeight: FontWeight.w500,

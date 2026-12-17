@@ -4,6 +4,7 @@ import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
 import 'package:khushu/app/widgets/widgets.dart';
+import 'package:khushu/features/onboarding/intro_art.dart';
 
 /// The intro on first launch (launch readiness 03): what Khushu' is for,
 /// in three pages on paper, before the setup steps. [onFinish] runs from
@@ -49,26 +50,48 @@ class _IntroScreenState extends State<IntroScreen> {
   Widget build(BuildContext context) {
     final colors = context.khushuColors;
     final last = _page == _count - 1;
+    // With enlarged text or a very short screen the panels give way to text,
+    // so every word stays reachable without fighting the art for room.
+    final compact =
+        MediaQuery.textScalerOf(context).scale(10) > 13 ||
+        MediaQuery.sizeOf(context).height < 560;
+    final tiers = IntroTiersArt.forPlatform;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            SizedBox(
-              height: KhushuSpacing.touchMin + KhushuSpacing.small,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: last
-                    ? null
-                    : Padding(
-                        padding: const EdgeInsets.only(
-                          right: KhushuSpacing.small,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KhushuSpacing.pageInset,
+                KhushuSpacing.xSmall,
+                KhushuSpacing.small,
+                KhushuSpacing.xSmall,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: KhushuSpacing.touchMin,
+                ),
+                child: Row(
+                  children: [
+                    const Flexible(child: KhushuWordmark()),
+                    const Spacer(),
+                    if (!last)
+                      TextButton(
+                        key: const Key('intro-skip'),
+                        onPressed: widget.onSkip,
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.textPrimary,
+                          textStyle: context.khushuType.bodyLarge.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KhushuSpacing.medium,
+                          ),
                         ),
-                        child: TextButton(
-                          key: const Key('intro-skip'),
-                          onPressed: widget.onSkip,
-                          child: const Text('Skip'),
-                        ),
+                        child: const Text('Skip'),
                       ),
+                  ],
+                ),
               ),
             ),
             Expanded(
@@ -76,12 +99,13 @@ class _IntroScreenState extends State<IntroScreen> {
                 controller: _pages,
                 onPageChanged: (page) => setState(() => _page = page),
                 children: [
-                  const _IntroPage(
-                    key: Key('intro-1'),
+                  _IntroPage(
+                    key: const Key('intro-1'),
+                    art: compact ? null : const IntroArrivalArt(),
                     headline: 'Arrive at each prayer.',
-                    body: [
+                    body: const [
                       _Para.rich([
-                        _Run('Khushūʿ', italic: true),
+                        _Run('Khushūʿ', term: true),
                         _Run(
                           ' is stillness and presence in salah. Khushu\' '
                           'helps you set down what you\'re doing and come to '
@@ -93,37 +117,36 @@ class _IntroScreenState extends State<IntroScreen> {
                   ),
                   _IntroPage(
                     key: const Key('intro-2'),
+                    art: compact ? null : IntroTiersArt(tiers: tiers),
+                    artMinHeight: 236,
                     headline: 'You choose the moment.',
                     body: [
-                      const _Para(
+                      _Para(
                         'For each prayer, pick when you want to begin getting '
                         'ready: at its time, or a few minutes after. Then '
-                        'choose how you\'re called:',
+                        'choose how you\'re called${compact ? ':' : '.'}',
                       ),
-                      const _Para.rich([
-                        _Run('Gentle', bold: true),
-                        _Run(': a notification.'),
-                      ]),
-                      const _Para.rich([
-                        _Run('Focused', bold: true),
-                        _Run(': a full screen that asks you to arrive.'),
-                      ]),
-                      if (_android) ...const [
-                        _Para.rich([
-                          _Run('Strict', bold: true),
-                          _Run(': the same, and the screen locks once.'),
-                        ]),
-                        _Para(
+                      if (compact)
+                        for (final tier in tiers)
+                          _Para.rich([
+                            _Run(tier.name, bold: true),
+                            _Run(
+                              ': ${tier.caption[0].toLowerCase()}'
+                              '${tier.caption.substring(1)}',
+                            ),
+                          ]),
+                      if (_android)
+                        const _Para(
                           'You can also silence the phone for the prayer; '
                           'it\'s always turned back on.',
                         ),
-                      ],
                     ],
                   ),
-                  const _IntroPage(
-                    key: Key('intro-3'),
+                  _IntroPage(
+                    key: const Key('intro-3'),
+                    art: compact ? null : const IntroWeekArt(),
                     headline: 'No streaks. No scores.',
-                    body: [
+                    body: const [
                       _Para(
                         'Khushu\' only notes what happened, plainly, and '
                         'never judges your prayer. There\'s no score to keep, '
@@ -155,8 +178,9 @@ class _IntroScreenState extends State<IntroScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         for (var i = 0; i < _count; i++)
-                          Container(
-                            width: i == _page ? 20 : KhushuSpacing.small,
+                          AnimatedContainer(
+                            duration: KhushuMotion.state,
+                            width: i == _page ? 24 : KhushuSpacing.small,
                             height: KhushuSpacing.small,
                             margin: const EdgeInsets.symmetric(
                               horizontal: KhushuSpacing.xSmall,
@@ -190,50 +214,108 @@ class _IntroScreenState extends State<IntroScreen> {
 }
 
 class _IntroPage extends StatelessWidget {
-  const _IntroPage({super.key, required this.headline, required this.body});
+  const _IntroPage({
+    super.key,
+    required this.art,
+    required this.headline,
+    required this.body,
+    this.artMinHeight = 0,
+  });
 
+  final Widget? art;
+  final double artMinHeight;
   final String headline;
   final List<Widget> body;
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KhushuSpacing.pageInset,
-        vertical: KhushuSpacing.xLarge,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const KhushuSymbol(width: 72),
-              const SizedBox(height: KhushuSpacing.chapterGap),
-              Semantics(
-                header: true,
-                child: Text(headline, style: context.khushuType.displayWelcome),
+    final art = this.art;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final panel = (box.maxHeight * .46).clamp(200.0, 340.0);
+        return ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              KhushuSpacing.pageInset,
+              KhushuSpacing.small,
+              KhushuSpacing.pageInset,
+              KhushuSpacing.large,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (art != null) ...[
+                      IntroPanel(
+                        height: panel < artMinHeight ? artMinHeight : panel,
+                        child: art,
+                      ),
+                      const SizedBox(height: KhushuSpacing.xLarge),
+                    ] else
+                      const Padding(
+                        padding: EdgeInsets.only(
+                          top: KhushuSpacing.large,
+                          bottom: KhushuSpacing.xLarge,
+                        ),
+                        child: KhushuSymbol(width: 72),
+                      ),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        headline,
+                        style: context.khushuType.displayArrival,
+                      ),
+                    ),
+                    const SizedBox(height: KhushuSpacing.large),
+                    for (final paragraph in body) ...[
+                      paragraph,
+                      const SizedBox(height: KhushuSpacing.medium),
+                    ],
+                  ],
+                ),
               ),
-              const SizedBox(height: KhushuSpacing.sectionGap),
-              for (final paragraph in body) ...[
-                paragraph,
-                const SizedBox(height: KhushuSpacing.medium),
-              ],
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
 /// A run of intro text, optionally bold or italic.
 class _Run {
-  const _Run(this.text, {this.bold = false, this.italic = false});
+  const _Run(this.text, {this.bold = false, this.term = false});
 
   final String text;
   final bool bold;
-  final bool italic;
+
+  /// A transliterated term, set in Literata italic: the interface sans has
+  /// no ʿ (U+02BF), and italics belong to Literata (visual guideline).
+  final bool term;
+}
+
+/// [text] in Literata italic. Literata draws ʿ with wide side bearings, so
+/// the letter before it and the ʿ itself are tightened to sit as one word.
+TextSpan _term(String text, TextStyle base) {
+  const term = TextStyle(
+    fontFamily: 'Literata',
+    fontStyle: FontStyle.italic,
+    fontWeight: FontWeight.w500,
+  );
+  if (!text.endsWith('ʿ') || text.length < 2) {
+    return TextSpan(text: text, style: term);
+  }
+  final tight = term.copyWith(letterSpacing: -.18 * (base.fontSize ?? 16));
+  return TextSpan(
+    style: term,
+    children: [
+      TextSpan(text: text.substring(0, text.length - 2)),
+      TextSpan(text: text.substring(text.length - 2), style: tight),
+    ],
+  );
 }
 
 class _Para extends StatelessWidget {
@@ -253,13 +335,13 @@ class _Para extends StatelessWidget {
       TextSpan(
         children: [
           for (final run in runs)
-            TextSpan(
-              text: run.text,
-              style: TextStyle(
-                fontWeight: run.bold ? FontWeight.w600 : null,
-                fontStyle: run.italic ? FontStyle.italic : null,
+            if (run.term)
+              _term(run.text, style)
+            else
+              TextSpan(
+                text: run.text,
+                style: TextStyle(fontWeight: run.bold ? FontWeight.w600 : null),
               ),
-            ),
         ],
       ),
       style: style,
