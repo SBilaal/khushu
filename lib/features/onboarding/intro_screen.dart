@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_typography.dart';
@@ -73,8 +76,12 @@ class _IntroScreenState extends State<IntroScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Flexible(child: KhushuWordmark()),
-                    const Spacer(),
+                    const Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: KhushuWordmark(),
+                      ),
+                    ),
                     if (!last)
                       TextButton(
                         key: const Key('intro-skip'),
@@ -102,6 +109,7 @@ class _IntroScreenState extends State<IntroScreen> {
                   _IntroPage(
                     key: const Key('intro-1'),
                     art: compact ? null : const IntroArrivalArt(),
+                    roundArt: true,
                     headline: 'Arrive at each prayer.',
                     body: const [
                       _Para.rich([
@@ -220,9 +228,11 @@ class _IntroPage extends StatelessWidget {
     required this.headline,
     required this.body,
     this.artMinHeight = 0,
+    this.roundArt = false,
   });
 
   final Widget? art;
+  final bool roundArt;
   final double artMinHeight;
   final String headline;
   final List<Widget> body;
@@ -232,49 +242,79 @@ class _IntroPage extends StatelessWidget {
     final art = this.art;
     return LayoutBuilder(
       builder: (context, box) {
-        final panel = (box.maxHeight * .46).clamp(200.0, 340.0);
+        const padding = EdgeInsets.fromLTRB(
+          KhushuSpacing.pageInset,
+          KhushuSpacing.small,
+          KhushuSpacing.pageInset,
+          KhushuSpacing.large,
+        );
+        // The panel takes whatever height the words leave, down to a floor
+        // that keeps its art legible; below that the page scrolls instead.
         return ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              KhushuSpacing.pageInset,
-              KhushuSpacing.small,
-              KhushuSpacing.pageInset,
-              KhushuSpacing.large,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (art != null) ...[
-                      IntroPanel(
-                        height: panel < artMinHeight ? artMinHeight : panel,
-                        child: art,
-                      ),
-                      const SizedBox(height: KhushuSpacing.xLarge),
-                    ] else
-                      const Padding(
-                        padding: EdgeInsets.only(
-                          top: KhushuSpacing.large,
-                          bottom: KhushuSpacing.xLarge,
+            padding: padding,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: box.maxHeight - padding.vertical,
+              ),
+              child: IntrinsicHeight(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (art != null) ...[
+                          Expanded(
+                            child: Align(
+                              child: ConstrainedBox(
+                                // At most a square, centred in the space, so
+                                // the card and the circle on page 1 match.
+                                constraints: BoxConstraints(
+                                  minHeight: artMinHeight < 200
+                                      ? 200
+                                      : artMinHeight,
+                                  maxHeight: math.max(
+                                    artMinHeight,
+                                    math.min(box.maxWidth, 520) -
+                                        padding.horizontal,
+                                  ),
+                                ),
+                                child: _NoIntrinsics(
+                                  child: IntroPanel(
+                                    round: roundArt,
+                                    child: art,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: KhushuSpacing.xLarge),
+                        ] else
+                          const Padding(
+                            padding: EdgeInsets.only(
+                              top: KhushuSpacing.large,
+                              bottom: KhushuSpacing.xLarge,
+                            ),
+                            child: KhushuSymbol(width: 72),
+                          ),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            headline,
+                            style: context.khushuType.displayArrival,
+                          ),
                         ),
-                        child: KhushuSymbol(width: 72),
-                      ),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        headline,
-                        style: context.khushuType.displayArrival,
-                      ),
+                        const SizedBox(height: KhushuSpacing.large),
+                        for (final paragraph in body) ...[
+                          paragraph,
+                          const SizedBox(height: KhushuSpacing.medium),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: KhushuSpacing.large),
-                    for (final paragraph in body) ...[
-                      paragraph,
-                      const SizedBox(height: KhushuSpacing.medium),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -283,6 +323,30 @@ class _IntroPage extends StatelessWidget {
       },
     );
   }
+}
+
+/// Reports no intrinsic size, so [IntrinsicHeight] above sizes the page by
+/// its words alone and never asks the art (built with [LayoutBuilder]).
+class _NoIntrinsics extends SingleChildRenderObjectWidget {
+  const _NoIntrinsics({super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderNoIntrinsics();
+}
+
+class _RenderNoIntrinsics extends RenderProxyBox {
+  @override
+  double computeMinIntrinsicHeight(double width) => 0;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => 0;
+
+  @override
+  double computeMinIntrinsicWidth(double height) => 0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => 0;
 }
 
 /// A run of intro text, optionally bold or italic.

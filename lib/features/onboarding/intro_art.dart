@@ -10,24 +10,30 @@ import 'package:khushu/app/widgets/widgets.dart';
 /// next-prayer card and Arrival. Its art is drawn from the brand's own parts
 /// (orbit, symbol, status marks) and nothing else.
 class IntroPanel extends StatelessWidget {
-  const IntroPanel({super.key, required this.height, required this.child});
+  const IntroPanel({super.key, required this.child, this.round = false});
 
-  final double height;
   final Widget child;
+
+  /// A circle as large as the space allows, centred, instead of a card.
+  final bool round;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: KhushuRadii.container,
-      child: ColoredBox(
-        color: context.khushuColors.focusSurface,
-        child: SizedBox(height: height, width: double.infinity, child: child),
-      ),
+    final fill = ColoredBox(
+      color: context.khushuColors.focusSurface,
+      child: SizedBox.expand(child: child),
     );
+    if (round) {
+      return Center(
+        child: AspectRatio(aspectRatio: 1, child: ClipOval(child: fill)),
+      );
+    }
+    return ClipRRect(borderRadius: KhushuRadii.container, child: fill);
   }
 }
 
-/// Page 1: the orbit with the symbol at its centre. Decorative.
+/// Page 1: the orbit with the symbol at its centre, inside a round
+/// [IntroPanel] so every ring is whole. Decorative.
 class IntroArrivalArt extends StatelessWidget {
   const IntroArrivalArt({super.key});
 
@@ -35,20 +41,12 @@ class IntroArrivalArt extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final orbit = box.maxHeight * 1.05;
+        final side = box.biggest.shortestSide;
         return Stack(
           alignment: Alignment.center,
-          clipBehavior: Clip.hardEdge,
           children: [
-            OverflowBox(
-              maxWidth: orbit,
-              maxHeight: orbit,
-              child: KhushuOrbit(size: orbit, tone: KhushuBrandTone.arrival),
-            ),
-            KhushuSymbol(
-              width: box.maxHeight * .42,
-              tone: KhushuBrandTone.arrival,
-            ),
+            KhushuOrbit(size: side * .86, tone: KhushuBrandTone.arrival),
+            KhushuSymbol(width: side * .40, tone: KhushuBrandTone.arrival),
           ],
         );
       },
@@ -79,7 +77,7 @@ class IntroTiersArt extends StatelessWidget {
         KhushuSpacing.medium,
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           for (final (i, tier) in tiers.indexed)
             Expanded(
@@ -88,8 +86,18 @@ class IntroTiersArt extends StatelessWidget {
                   horizontal: KhushuSpacing.xSmall,
                 ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _MiniPhone(kind: i),
+                    Flexible(
+                      // Grows to fill the panel, up to about 1.7× its size.
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 100),
+                        child: AspectRatio(
+                          aspectRatio: 58 / 100,
+                          child: FittedBox(child: _MiniPhone(kind: i)),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: KhushuSpacing.medium),
                     Text(
                       tier.name,
@@ -247,25 +255,22 @@ class IntroWeekArt extends StatelessWidget {
       ),
     );
     return ExcludeSemantics(
-      child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(KhushuSpacing.xLarge),
         child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Padding(
-            padding: const EdgeInsets.all(KhushuSpacing.large),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                row(const SizedBox(), [
-                  for (final d in _days) Center(child: Text(d, style: meta)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              row(const SizedBox(), [
+                for (final d in _days) Center(child: Text(d, style: meta)),
+              ]),
+              const SizedBox(height: KhushuSpacing.xSmall),
+              for (final (prayer, marks) in _week)
+                row(Text(prayer, style: meta), [
+                  for (final m in marks.split(''))
+                    Center(child: _WeekMark(mark: m)),
                 ]),
-                const SizedBox(height: KhushuSpacing.xSmall),
-                for (final (prayer, marks) in _week)
-                  row(Text(prayer, style: meta), [
-                    for (final m in marks.split(''))
-                      Center(child: _WeekMark(mark: m)),
-                  ]),
-              ],
-            ),
+            ],
           ),
         ),
       ),
