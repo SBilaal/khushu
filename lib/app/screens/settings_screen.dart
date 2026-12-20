@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khushu/features/onboarding/onboarding_repository.dart';
 import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
 import 'package:khushu/app/theme/khushu_palette.dart';
@@ -57,7 +58,7 @@ class SettingsScreen extends ConsumerWidget {
         builder: (context) => AlertDialog(
           title: const Text('Turn off Device Admin?'),
           content: const Text(
-            'Strict Arrival will disarm. Your reminders still arrive, as '
+            'Strict mode will disarm. Your reminders still arrive, as '
             'Focused.',
           ),
           actions: [
@@ -161,7 +162,7 @@ class SettingsScreen extends ConsumerWidget {
                 KhushuSettingsRow(
                   key: const Key('device-admin-row'),
                   label: 'Device Admin',
-                  support: 'Lets Khushu\' lock the screen for Strict Arrival.',
+                  support: 'Lets Khushu\' lock the screen for Strict mode.',
                   value: 'On',
                   trailing: TextButton(
                     onPressed: () => _turnOffDeviceAdmin(context, ref, plan),
@@ -247,6 +248,22 @@ class SettingsScreen extends ConsumerWidget {
               support: 'Type, surfaces and actions in the current appearance.',
               onTap: () => Navigator.of(context).pushNamed('/preview'),
             ),
+            // The tour points at Today's plan controls, so it needs a plan.
+            if (plan?.plan != null)
+              KhushuSettingsRow(
+                key: const Key('replay-tour'),
+                label: 'Show the tour again',
+                support: 'A few tips on Today about how Khushu\' works.',
+                onTap: () async {
+                  await ref
+                      .read(onboardingRepositoryProvider)
+                      .setTourSeen(false);
+                  ref.invalidate(onboardingProvider);
+                  if (context.mounted) {
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                  }
+                },
+              ),
           ],
         ),
       ),

@@ -292,7 +292,7 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(
-      find.text('Android only · locks the device at arrival.'),
+      find.text('Android only · locks the screen once at the reminder.'),
       findsOneWidget,
     );
     expect(find.textContaining('Not available yet'), findsNothing);

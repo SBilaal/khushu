@@ -87,7 +87,7 @@ void main() {
 
     expect(find.text(todayGreeting), findsOneWidget);
     expect(find.text('Sunday · 15 November'), findsOneWidget);
-    expect(find.text('Today\'s rhythm'), findsOneWidget);
+    expect(find.text('Today\'s prayers'), findsOneWidget);
     for (final prayer in Prayer.values) {
       expect(find.byKey(Key('rhythm-${prayer.name}')), findsOneWidget);
     }

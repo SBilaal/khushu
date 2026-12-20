@@ -8,10 +8,12 @@ import '../../../app/theme/khushu_typography.dart';
 import '../../../app/widgets/widgets.dart';
 import '../../schedule/domain/daily_schedule.dart';
 import '../../schedule/presentation/schedule_providers.dart';
+import '../../schedule/presentation/time_format.dart';
 import '../domain/plan_ports.dart';
 import '../domain/prayer_action_plan.dart';
 import 'completion_delay_screen.dart';
 import 'plan_providers.dart';
+import 'plan_summary.dart';
 import 'plan_widgets.dart';
 import 'prayer_time_screen.dart';
 import 'rule_format.dart';
@@ -20,7 +22,7 @@ import 'strict_arrival_screens.dart';
 const planHeadline = 'Plan when to act.';
 
 /// Choose prayers, an action time for each, how long the plan lasts and
-/// how arrival is presented (`1h`).
+/// how the reminder is presented (`1h`), with a plain summary of the result.
 class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({
     super.key,
@@ -139,7 +141,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         InterventionTier.strict =>
           iPhone
               ? 'Not available on iPhone.'
-              : 'Android only · locks the device at arrival.',
+              : 'Android only · locks the screen once at the reminder.',
       };
 
   Future<void> _turnOff() =>
@@ -192,6 +194,26 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
       ),
     );
     if (minutes != null && mounted) setState(() => _delay = minutes);
+  }
+
+  /// The summary sentences, once at least one prayer is chosen.
+  List<String>? _summary(bool iPhone) {
+    final example = _delayExample();
+    if (example == null) return null;
+    final first = Prayer.values.firstWhere(_selected.contains);
+    final silence = ref.watch(planStatusProvider).value?.silence;
+    return describePlan(
+      example: (prayer: example.prayer, time: formatClock(example.preparation)),
+      others: [
+        for (final p in Prayer.values)
+          if (p != first && _selected.contains(p)) p.label,
+      ],
+      arming: _arming,
+      tier: _tier,
+      completionDelayMinutes: _delay,
+      iPhone: iPhone,
+      silenceMinutes: silence?.minutes[first],
+    );
   }
 
   @override
@@ -269,7 +291,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     onTap: _editDelay,
                   ),
                   const SizedBox(height: KhushuSpacing.sectionGap),
-                  const KhushuEyebrow('Arrival'),
+                  const KhushuEyebrow('How you\'re reminded'),
                   const SizedBox(height: KhushuSpacing.small),
                   const Divider(height: 1),
                   // Strict is Android only; on iPhone it is listed, disabled.
@@ -296,6 +318,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                         iPhone: true,
                       ),
                     ),
+                  if (_summary(iPhone) case final lines?) ...[
+                    const SizedBox(height: KhushuSpacing.sectionGap),
+                    PlanSummary(lines: lines),
+                  ],
                   if (_error != null) ...[
                     const SizedBox(height: KhushuSpacing.relatedGap),
                     Text(

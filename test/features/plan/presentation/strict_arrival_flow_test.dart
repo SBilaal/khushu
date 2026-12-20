@@ -99,7 +99,7 @@ void main() {
     // 3e: two of the three are off.
     await tapVisible(tester, find.text('Continue'));
     expect(find.text('2 REQUIREMENTS LEFT'), findsOneWidget);
-    expect(enabled(tester, 'Arm Strict Arrival'), isFalse);
+    expect(enabled(tester, 'Arm Strict mode'), isFalse);
 
     // Exact alarms: the user allows it in system settings and comes back.
     await tapVisible(tester, find.text('Allow'));
@@ -114,7 +114,7 @@ void main() {
     expect(find.text('READY TO ARM'), findsOneWidget);
     expect(store.plan, isNull, reason: 'still nothing armed');
 
-    await tapVisible(tester, find.text('Arm Strict Arrival'));
+    await tapVisible(tester, find.text('Arm Strict mode'));
 
     // 3f: armed, with the next lock and the plan it belongs to.
     expect(store.plan!.tier, InterventionTier.strict);
@@ -172,13 +172,13 @@ void main() {
     expect(find.text('Device Admin was turned off.'), findsOneWidget);
     expect(find.byKey(const Key('strict-armed')), findsNothing);
 
-    await tapVisible(tester, find.text('Repair Strict Arrival'));
+    await tapVisible(tester, find.text('Repair Strict mode'));
     expect(
       find.textContaining('is disarmed.', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('NEEDS REPAIR'), findsOneWidget);
-    expect(enabled(tester, 'Arm Strict Arrival'), isFalse);
+    expect(enabled(tester, 'Arm Strict mode'), isFalse);
 
     await tapVisible(tester, find.text('Enable Device Admin'));
     expect(strict.adminActive, isTrue);
@@ -187,7 +187,7 @@ void main() {
     expect(find.text('READY TO ARM AGAIN'), findsOneWidget);
     expect(store.plan!.strictDisarm, isNotNull);
 
-    await tapVisible(tester, find.text('Arm Strict Arrival'));
+    await tapVisible(tester, find.text('Arm Strict mode'));
     expect(store.plan!.strictDisarm, isNull);
     expect(find.byKey(const Key('strict-disarmed')), findsNothing);
     expect(find.byKey(const Key('strict-armed')), findsOneWidget);

@@ -185,6 +185,7 @@ class KhushuNextPrayerCard extends StatelessWidget {
     this.detail,
     this.actionLabel = 'View plan',
     this.onAction,
+    this.actionKey,
     this.elevated = false,
   });
 
@@ -194,6 +195,9 @@ class KhushuNextPrayerCard extends StatelessWidget {
   final String? detail;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Lets a first-use tour point at the action.
+  final Key? actionKey;
   final bool elevated;
 
   @override
@@ -251,6 +255,7 @@ class KhushuNextPrayerCard extends StatelessWidget {
               action: actionLabel == null
                   ? null
                   : TextButton(
+                      key: actionKey,
                       onPressed: onAction,
                       style: TextButton.styleFrom(
                         foregroundColor: colors.textOnFocus,
