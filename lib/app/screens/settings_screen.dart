@@ -58,7 +58,7 @@ class SettingsScreen extends ConsumerWidget {
         builder: (context) => AlertDialog(
           title: const Text('Turn off Device Admin?'),
           content: const Text(
-            'Strict mode will disarm. Your reminders still arrive, as '
+            'Strict mode will turn off. Your reminders still arrive, as '
             'Focused.',
           ),
           actions: [

@@ -113,7 +113,7 @@ class _StrictRequirementsScreenState
         ref.invalidate(planStatusProvider);
         setState(() {
           _arming = false;
-          _error = 'A requirement was turned off. Nothing was armed.';
+          _error = 'A requirement was turned off, so Strict mode stayed off.';
         });
       }
       return;
@@ -121,7 +121,7 @@ class _StrictRequirementsScreenState
       if (mounted) {
         setState(() {
           _arming = false;
-          _error = 'Strict mode could not be armed. Please try again.';
+          _error = 'Strict mode couldn\'t be turned on. Please try again.';
         });
       }
       return;
@@ -148,8 +148,8 @@ class _StrictRequirementsScreenState
         const _Headline('Three things\nAndroid', 'needs.'),
         const SizedBox(height: KhushuSpacing.large),
         Text(
-          'If any of these is turned off later, Strict disarms straight '
-          'away and tells you why.',
+          'If any of these is turned off later, Strict mode turns off '
+          'straight away and tells you why.',
           style: type.body.copyWith(color: colors.textSupport),
         ),
         const SizedBox(height: KhushuSpacing.xLarge),
@@ -183,7 +183,7 @@ class _StrictRequirementsScreenState
         Text(
           switch (left) {
             null => ' ',
-            0 => 'Ready to arm',
+            0 => 'Ready to turn on',
             1 => '1 requirement left',
             _ => '$left requirements left',
           }.toUpperCase(),
@@ -194,7 +194,7 @@ class _StrictRequirementsScreenState
         const SizedBox(height: KhushuSpacing.small),
         FilledButton(
           onPressed: left == 0 && !_arming ? _arm : null,
-          child: const Text('Arm Strict mode'),
+          child: const Text('Turn on Strict mode'),
         ),
       ],
     );
@@ -222,7 +222,7 @@ class StrictArmedScreen extends ConsumerWidget {
       body: [
         const KhushuEyebrow('Strict mode'),
         const SizedBox(height: KhushuSpacing.small),
-        const _Headline('Strict mode\nis', 'armed.'),
+        const _Headline('Strict mode\nis', 'on.'),
         const SizedBox(height: KhushuSpacing.xLarge),
         if (next != null)
           _FocusCard(
@@ -239,7 +239,7 @@ class StrictArmedScreen extends ConsumerWidget {
           const KhushuEyebrow('Plan'),
           const SizedBox(height: KhushuSpacing.small),
           const Divider(height: 1),
-          KhushuSettingsRow(label: 'Arming period', value: plan.arming.label),
+          KhushuSettingsRow(label: 'How often', value: plan.arming.label),
           KhushuSettingsRow(
             label: 'Prayers',
             value: [
@@ -274,7 +274,7 @@ class StrictArmedScreen extends ConsumerWidget {
             invalidatePlanAndHistory(ref);
             done();
           },
-          child: const Text('Disarm'),
+          child: const Text('Turn off'),
         ),
       ],
     );
@@ -306,7 +306,7 @@ class _StrictRepairScreenState extends ConsumerState<StrictRepairScreen> {
         ref.invalidate(planStatusProvider);
         setState(() {
           _busy = false;
-          _error = 'A requirement was turned off. Nothing was armed.';
+          _error = 'A requirement was turned off, so Strict mode stayed off.';
         });
       }
       return;
@@ -339,12 +339,12 @@ class _StrictRepairScreenState extends ConsumerState<StrictRepairScreen> {
       body: [
         const KhushuEyebrow('Strict mode'),
         const SizedBox(height: KhushuSpacing.small),
-        const _Headline('Strict mode\nis', 'disarmed.'),
+        const _Headline('Strict mode\nis', 'off.'),
         const SizedBox(height: KhushuSpacing.xLarge),
         if (cause != null)
           _FocusCard(
             key: const Key('strict-disarm-cause'),
-            eyebrow: fix == null ? 'Ready to arm again' : 'Needs repair',
+            eyebrow: fix == null ? 'Ready to turn on again' : 'Needs repair',
             title: cause.title,
             titleStyle: type.titleSection,
             body: '${cause.detail} Your reminders still arrive.',
@@ -383,7 +383,7 @@ class _StrictRepairScreenState extends ConsumerState<StrictRepairScreen> {
           onPressed: missing != null && missing.isEmpty && !_busy
               ? () => _changeTier(InterventionTier.strict)
               : null,
-          child: const Text('Arm Strict mode'),
+          child: const Text('Turn on Strict mode'),
         ),
         TextButton(
           onPressed: _busy ? null : () => _changeTier(InterventionTier.focused),
