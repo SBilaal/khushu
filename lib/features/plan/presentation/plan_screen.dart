@@ -258,14 +258,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     runSpacing: KhushuSpacing.medium,
                     spacing: KhushuSpacing.large,
                     children: [
-                      const KhushuEyebrow('Arm for'),
+                      const KhushuEyebrow('How often'),
                       KhushuSegmentedPicker<ArmingPeriod>(
-                        label: 'Arm for',
+                        label: 'How often',
                         value: _arming,
                         segments: const [
                           KhushuSegment(
                             value: ArmingPeriod.nextPrayer,
-                            label: 'Next',
+                            label: 'Once',
                           ),
                           KhushuSegment(
                             value: ArmingPeriod.today,
@@ -273,7 +273,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                           ),
                           KhushuSegment(
                             value: ArmingPeriod.recurring,
-                            label: 'Recurring',
+                            label: 'Every day',
                           ),
                         ],
                         onChanged: (period) => setState(() => _arming = period),

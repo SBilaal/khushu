@@ -504,7 +504,7 @@ class _ScheduleState extends ConsumerState<_Schedule> {
       data: (status) => [
         if (status.strictArmed)
           note(
-            'Strict mode is armed. The screen locks once at each '
+            'Strict mode is on. The screen locks once at each '
             'reminder.',
             key: const Key('strict-armed'),
           ),
@@ -614,7 +614,7 @@ class _StrictDisarmedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const KhushuEyebrow(
-            'Strict mode disarmed',
+            'Strict mode is off',
             tone: KhushuEyebrowTone.focus,
           ),
           const SizedBox(height: 10),
@@ -625,7 +625,7 @@ class _StrictDisarmedCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             'Your reminders still arrive, as Focused. The screen will not '
-            'lock until you arm Strict again.',
+            'lock until you turn Strict mode on again.',
             style: type.body.copyWith(color: colors.textOnFocusMuted),
           ),
           const SizedBox(height: KhushuSpacing.large),

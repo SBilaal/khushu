@@ -70,8 +70,8 @@ void main() {
     await tapVisible(tester, find.text('Save plan'));
   }
 
-  testWidgets('Strict is armed through what it does, then its requirements, '
-      'and Arm stays off until all three are on', (tester) async {
+  testWidgets('Strict is turned on through what it does, then its requirements, '
+      'and Turn on stays disabled until all three are on', (tester) async {
     final store = InMemoryPlanStore();
     final reminders = FakeReminderScheduler()..exactAllowed = false;
     final strict = FakeStrictLock()..adminActive = false;
@@ -99,7 +99,7 @@ void main() {
     // 3e: two of the three are off.
     await tapVisible(tester, find.text('Continue'));
     expect(find.text('2 REQUIREMENTS LEFT'), findsOneWidget);
-    expect(enabled(tester, 'Arm Strict mode'), isFalse);
+    expect(enabled(tester, 'Turn on Strict mode'), isFalse);
 
     // Exact alarms: the user allows it in system settings and comes back.
     await tapVisible(tester, find.text('Allow'));
@@ -111,16 +111,16 @@ void main() {
     // Device Admin: Android's own screen, where the user turns it on.
     await tapVisible(tester, find.text('Enable'));
     expect(strict.adminRequests, 1);
-    expect(find.text('READY TO ARM'), findsOneWidget);
+    expect(find.text('READY TO TURN ON'), findsOneWidget);
     expect(store.plan, isNull, reason: 'still nothing armed');
 
-    await tapVisible(tester, find.text('Arm Strict mode'));
+    await tapVisible(tester, find.text('Turn on Strict mode'));
 
     // 3f: armed, with the next lock and the plan it belongs to.
     expect(store.plan!.tier, InterventionTier.strict);
     expect(store.plan!.strictDisarm, isNull);
     expect(
-      find.textContaining('is armed.', findRichText: true),
+      find.textContaining('is on.', findRichText: true),
       findsOneWidget,
     );
     expect(find.byKey(const Key('strict-next-lock')), findsOneWidget);
@@ -150,7 +150,7 @@ void main() {
   });
 
   testWidgets('a lost requirement shows on Today; repair shows it live, '
-      'and only Arm brings Strict back', (tester) async {
+      'and only Turn on brings Strict back', (tester) async {
     final store = InMemoryPlanStore()
       ..plan = PrayerActionPlan(
         rules: {Prayer.isha: const OffsetRule(0)},
@@ -174,20 +174,20 @@ void main() {
 
     await tapVisible(tester, find.text('Repair Strict mode'));
     expect(
-      find.textContaining('is disarmed.', findRichText: true),
+      find.textContaining('is off.', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('NEEDS REPAIR'), findsOneWidget);
-    expect(enabled(tester, 'Arm Strict mode'), isFalse);
+    expect(enabled(tester, 'Turn on Strict mode'), isFalse);
 
     await tapVisible(tester, find.text('Enable Device Admin'));
     expect(strict.adminActive, isTrue);
     // The cause stays on record, but nothing re-arms by itself.
     expect(find.text('Device Admin was turned off.'), findsOneWidget);
-    expect(find.text('READY TO ARM AGAIN'), findsOneWidget);
+    expect(find.text('READY TO TURN ON AGAIN'), findsOneWidget);
     expect(store.plan!.strictDisarm, isNotNull);
 
-    await tapVisible(tester, find.text('Arm Strict mode'));
+    await tapVisible(tester, find.text('Turn on Strict mode'));
     expect(store.plan!.strictDisarm, isNull);
     expect(find.byKey(const Key('strict-disarmed')), findsNothing);
     expect(find.byKey(const Key('strict-armed')), findsOneWidget);
