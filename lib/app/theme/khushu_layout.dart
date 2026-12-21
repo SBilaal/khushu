@@ -11,7 +11,9 @@ abstract final class KhushuSpacing {
   static const chapter = 48.0;
   static const spacious = 64.0;
 
-  static const pageInset = 20.0;
+  /// The page inset on a regular phone. Read [KhushuInsets.pageInset]
+  /// instead: it drops to [compactInset] on a narrow phone.
+  static const regularInset = 20.0;
   static const compactInset = 16.0;
   static const largeInset = 24.0;
   static const relatedGap = 16.0;
@@ -19,6 +21,31 @@ abstract final class KhushuSpacing {
   static const chapterGap = 48.0;
   static const touchMin = 48.0;
   static const hairline = 1.0;
+
+  /// The widest a page's content column gets, insets included.
+  static const maxContentWidth = 640.0;
+
+  /// Extra side room on a wide screen, added to the safe-area padding so
+  /// every page centres its content in a column of at most
+  /// [maxContentWidth], while backgrounds still reach the edges. From 600
+  /// px it is at least 8, so the page inset becomes 28 (the 24–32 tablet
+  /// range).
+  static double wideGutter(double width) {
+    if (width < 600) return 0;
+    final centred = (width - maxContentWidth) / 2;
+    return centred > small ? centred : small;
+  }
+}
+
+/// Width-aware insets, read from the screen size.
+extension KhushuInsets on BuildContext {
+  /// A page's side inset: [KhushuSpacing.compactInset] (16) on a phone
+  /// narrower than 360, otherwise [KhushuSpacing.regularInset] (20). On a
+  /// wide screen the safe-area padding adds the gutter, so the inset there
+  /// is 28 or more.
+  double get pageInset => MediaQuery.sizeOf(this).width < 360
+      ? KhushuSpacing.compactInset
+      : KhushuSpacing.regularInset;
 }
 
 abstract final class KhushuRadii {

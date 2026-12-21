@@ -56,7 +56,7 @@ class _IntroScreenState extends State<IntroScreen> {
     // With enlarged text or a very short screen the panels give way to text,
     // so every word stays reachable without fighting the art for room.
     final compact =
-        MediaQuery.textScalerOf(context).scale(10) > 13 ||
+        MediaQuery.textScalerOf(context).scale(10) >= 13 ||
         MediaQuery.sizeOf(context).height < 560;
     final tiers = IntroTiersArt.forPlatform;
     return Scaffold(
@@ -64,8 +64,8 @@ class _IntroScreenState extends State<IntroScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.xSmall,
                 KhushuSpacing.small,
                 KhushuSpacing.xSmall,
@@ -170,11 +170,11 @@ class _IntroScreenState extends State<IntroScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.medium,
-                KhushuSpacing.pageInset,
-                KhushuSpacing.pageInset,
+                context.pageInset,
+                context.pageInset,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -242,10 +242,10 @@ class _IntroPage extends StatelessWidget {
     final art = this.art;
     return LayoutBuilder(
       builder: (context, box) {
-        const padding = EdgeInsets.fromLTRB(
-          KhushuSpacing.pageInset,
+        final padding = EdgeInsets.fromLTRB(
+          context.pageInset,
           KhushuSpacing.small,
-          KhushuSpacing.pageInset,
+          context.pageInset,
           KhushuSpacing.large,
         );
         // The panel takes whatever height the words leave, down to a floor
@@ -254,66 +254,64 @@ class _IntroPage extends StatelessWidget {
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: SingleChildScrollView(
             padding: padding,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: box.maxHeight - padding.vertical,
-              ),
-              child: IntrinsicHeight(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (art != null) ...[
-                          Expanded(
-                            child: Align(
-                              child: ConstrainedBox(
-                                // At most a square, centred in the space, so
-                                // the card and the circle on page 1 match.
-                                constraints: BoxConstraints(
-                                  minHeight: artMinHeight < 200
-                                      ? 200
-                                      : artMinHeight,
-                                  maxHeight: math.max(
-                                    artMinHeight,
-                                    math.min(box.maxWidth, 520) -
-                                        padding.horizontal,
-                                  ),
+            // The width cap sits outside IntrinsicHeight, so the words are
+            // measured at the width they are laid out at.
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 520,
+                  minHeight: box.maxHeight - padding.vertical,
+                ),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (art != null) ...[
+                        Expanded(
+                          child: Align(
+                            child: ConstrainedBox(
+                              // At most a square, centred in the space, so
+                              // the card and the circle on page 1 match.
+                              constraints: BoxConstraints(
+                                minHeight: artMinHeight < 200
+                                    ? 200
+                                    : artMinHeight,
+                                maxHeight: math.max(
+                                  artMinHeight,
+                                  math.min(box.maxWidth, 520) -
+                                      padding.horizontal,
                                 ),
-                                child: _NoIntrinsics(
-                                  child: IntroPanel(
-                                    round: roundArt,
-                                    child: art,
-                                  ),
-                                ),
+                              ),
+                              child: _NoIntrinsics(
+                                height: artMinHeight < 200 ? 200 : artMinHeight,
+                                child: IntroPanel(round: roundArt, child: art),
                               ),
                             ),
                           ),
-                          const SizedBox(height: KhushuSpacing.xLarge),
-                        ] else
-                          const Padding(
-                            padding: EdgeInsets.only(
-                              top: KhushuSpacing.large,
-                              bottom: KhushuSpacing.xLarge,
-                            ),
-                            child: KhushuSymbol(width: 72),
-                          ),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            headline,
-                            style: context.khushuType.displayArrival,
-                          ),
                         ),
-                        const SizedBox(height: KhushuSpacing.large),
-                        for (final paragraph in body) ...[
-                          paragraph,
-                          const SizedBox(height: KhushuSpacing.medium),
-                        ],
+                        const SizedBox(height: KhushuSpacing.xLarge),
+                      ] else
+                        const Padding(
+                          padding: EdgeInsets.only(
+                            top: KhushuSpacing.large,
+                            bottom: KhushuSpacing.xLarge,
+                          ),
+                          child: KhushuSymbol(width: 72),
+                        ),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          headline,
+                          style: context.khushuType.displayArrival,
+                        ),
+                      ),
+                      const SizedBox(height: KhushuSpacing.large),
+                      for (final paragraph in body) ...[
+                        paragraph,
+                        const SizedBox(height: KhushuSpacing.medium),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -325,22 +323,41 @@ class _IntroPage extends StatelessWidget {
   }
 }
 
-/// Reports no intrinsic size, so [IntrinsicHeight] above sizes the page by
-/// its words alone and never asks the art (built with [LayoutBuilder]).
+/// Reports a fixed intrinsic height (the art's floor) and no width, so
+/// [IntrinsicHeight] above sizes the page by its words plus that floor and
+/// never asks the art, which is built with [LayoutBuilder].
 class _NoIntrinsics extends SingleChildRenderObjectWidget {
-  const _NoIntrinsics({super.child});
+  const _NoIntrinsics({required this.height, super.child});
+
+  /// The height to report: the art's floor.
+  final double height;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderNoIntrinsics();
+      _RenderNoIntrinsics(height);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderNoIntrinsics renderObject,
+  ) => renderObject.height = height;
 }
 
 class _RenderNoIntrinsics extends RenderProxyBox {
-  @override
-  double computeMinIntrinsicHeight(double width) => 0;
+  _RenderNoIntrinsics(this._height);
+
+  double _height;
+  set height(double value) {
+    if (value == _height) return;
+    _height = value;
+    markNeedsLayout();
+  }
 
   @override
-  double computeMaxIntrinsicHeight(double width) => 0;
+  double computeMinIntrinsicHeight(double width) => _height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _height;
 
   @override
   double computeMinIntrinsicWidth(double height) => 0;

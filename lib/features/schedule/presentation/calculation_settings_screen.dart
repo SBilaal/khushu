@@ -166,9 +166,7 @@ class _CalculationSettingsScreenState
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   SizedBox(height: khushuSetupTopSpace(context)),
                   const KhushuEyebrow('Calculation'),
@@ -239,9 +237,7 @@ class _CalculationSettingsScreenState
       appBar: AppBar(
         actions: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(
-              end: KhushuSpacing.pageInset,
-            ),
+            padding: EdgeInsetsDirectional.only(end: context.pageInset),
             child: Center(
               child: Text(
                 widget.location.label.split(',').first,
@@ -261,9 +257,7 @@ class _CalculationSettingsScreenState
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   const SizedBox(height: KhushuSpacing.large),
                   Text(calculationAdvancedHeadline, style: type.displayWelcome),
@@ -412,10 +406,10 @@ Future<T?> _showChoice<T>(
           padding: const EdgeInsets.only(bottom: KhushuSpacing.large),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 0,
-                KhushuSpacing.pageInset,
+                context.pageInset,
                 KhushuSpacing.small,
               ),
               child: Text(title, style: type.titleSection),
@@ -424,8 +418,8 @@ Future<T?> _showChoice<T>(
               Semantics(
                 selected: value == current,
                 child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: KhushuSpacing.pageInset,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: context.pageInset,
                   ),
                   title: Text(describe(value), style: type.body),
                   trailing: value == current
@@ -452,9 +446,20 @@ class _PickerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     final colors = context.khushuColors;
     final text = _LabelAndSupport(label: label, support: support);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The picker goes beneath the label once enlarged text or a narrow
+        // screen would squeeze them side by side.
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final stacked = scale > 1.3 || box.maxWidth < 280 * scale;
+        return _row(colors, text, stacked);
+      },
+    );
+  }
+
+  Widget _row(KhushuColors colors, Widget text, bool stacked) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
@@ -624,7 +629,33 @@ class _OffsetTiles extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.khushuType;
     final colors = context.khushuColors;
-    const perRow = 3;
+    // Three to a row while the longest name fits on one line, else two,
+    // else one, so a name never breaks mid-word.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final style = type.label.copyWith(fontWeight: FontWeight.w400);
+        var longest = 0.0;
+        for (final time in DailyTime.values) {
+          final painter = TextPainter(
+            text: TextSpan(text: time.label, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          if (painter.width > longest) longest = painter.width;
+          painter.dispose();
+        }
+        final tile = longest + 2 * KhushuSpacing.small;
+        bool fits(int n) =>
+            n * tile + (n - 1) * KhushuSpacing.small <= box.maxWidth;
+        final perRow = fits(3) ? 3 : (fits(2) ? 2 : 1);
+        return _tiles(type, colors, perRow);
+      },
+    );
+  }
+
+  Widget _tiles(KhushuTypography type, KhushuColors colors, int perRow) {
     final rows = [
       for (var i = 0; i < DailyTime.values.length; i += perRow)
         DailyTime.values.sublist(i, i + perRow),
@@ -732,11 +763,11 @@ class _OffsetSheetState extends State<_OffsetSheet> {
     final label = widget.time.label;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          KhushuSpacing.pageInset,
+        padding: EdgeInsets.fromLTRB(
+          context.pageInset,
           0,
-          KhushuSpacing.pageInset,
-          KhushuSpacing.pageInset,
+          context.pageInset,
+          context.pageInset,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -800,11 +831,11 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      KhushuSpacing.pageInset,
+    padding: EdgeInsets.fromLTRB(
+      context.pageInset,
       KhushuSpacing.medium,
-      KhushuSpacing.pageInset,
-      KhushuSpacing.pageInset,
+      context.pageInset,
+      context.pageInset,
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,

@@ -88,7 +88,7 @@ abstract final class KhushuTheme {
       shape: const WidgetStatePropertyAll(shape),
       padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(
-          horizontal: KhushuSpacing.pageInset,
+          horizontal: KhushuSpacing.regularInset,
           vertical: KhushuSpacing.medium,
         ),
       ),

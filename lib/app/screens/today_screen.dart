@@ -95,7 +95,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final scaffold = Scaffold(
       appBar: AppBar(
         centerTitle: false,
-        titleSpacing: KhushuSpacing.pageInset,
+        titleSpacing: context.pageInset,
         title: const KhushuWordmark(variant: KhushuWordmarkVariant.dot),
         actions: [
           IconButton(
@@ -183,7 +183,7 @@ class _Welcome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+    padding: EdgeInsets.all(context.pageInset),
     children: [
       const _Greeting(date: null),
       const SizedBox(height: KhushuSpacing.relatedGap),
@@ -360,11 +360,11 @@ class _ScheduleState extends ConsumerState<_Schedule> {
         status != null && status.plan != null && !status.notificationsAllowed;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        KhushuSpacing.pageInset,
+      padding: EdgeInsets.fromLTRB(
+        context.pageInset,
         KhushuSpacing.medium,
-        KhushuSpacing.pageInset,
-        KhushuSpacing.pageInset,
+        context.pageInset,
+        context.pageInset,
       ),
       children: [
         _Greeting(date: date),
@@ -553,7 +553,7 @@ class _RemindersOffCard extends StatelessWidget {
     final colors = context.khushuColors;
     return Container(
       key: const Key('notifications-off'),
-      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+      padding: EdgeInsets.all(context.pageInset),
       decoration: BoxDecoration(
         color: colors.focusSurface,
         borderRadius: KhushuRadii.focus,
@@ -605,7 +605,7 @@ class _StrictDisarmedCard extends StatelessWidget {
     final colors = context.khushuColors;
     return Container(
       key: const Key('strict-disarmed'),
-      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+      padding: EdgeInsets.all(context.pageInset),
       decoration: BoxDecoration(
         color: colors.focusSurface,
         borderRadius: KhushuRadii.focus,
@@ -656,7 +656,7 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+    padding: EdgeInsets.all(context.pageInset),
     child: Text(text, style: context.khushuType.bodyLarge),
   );
 }

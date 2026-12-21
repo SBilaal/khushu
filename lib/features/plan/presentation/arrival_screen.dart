@@ -89,7 +89,7 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
           actions: [
             if (promptAsync.value case final prompt?)
               Padding(
-                padding: const EdgeInsets.only(right: KhushuSpacing.pageInset),
+                padding: EdgeInsets.only(right: context.pageInset),
                 child: Center(
                   child: Text(
                     '${prompt.snapshot.prayer.label.toUpperCase()} · '
@@ -106,7 +106,7 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
               child: CircularProgressIndicator(color: colors.arrivalAction),
             ),
             error: (_, _) => Padding(
-              padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+              padding: EdgeInsets.all(context.pageInset),
               child: Text(
                 'Could not load this reminder.',
                 style: type.bodyLarge.copyWith(color: colors.arrivalText),
@@ -115,7 +115,7 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
             data: (prompt) {
               if (prompt == null) {
                 return Padding(
-                  padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+                  padding: EdgeInsets.all(context.pageInset),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -243,10 +243,10 @@ class _ArrivalScreenState extends ConsumerState<ArrivalScreen> {
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            KhushuSpacing.pageInset,
+                          padding: EdgeInsets.fromLTRB(
+                            context.pageInset,
                             0,
-                            KhushuSpacing.pageInset,
+                            context.pageInset,
                             KhushuSpacing.xLarge,
                           ),
                           child: Column(

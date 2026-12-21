@@ -298,6 +298,17 @@ class _CardLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final action = this.action;
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Also beneath it when the card is too narrow for both side by side.
+        final narrow =
+            box.maxWidth < 230 * MediaQuery.textScalerOf(context).scale(1);
+        return _layout(stacked || narrow, action);
+      },
+    );
+  }
+
+  Widget _layout(bool stacked, Widget? action) {
     if (stacked) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -19,7 +19,7 @@ class ThemePreviewScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Appearance preview')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+          padding: EdgeInsets.all(context.pageInset),
           children: [
             SegmentedButton<ThemeMode>(
               showSelectedIcon: false,

@@ -127,56 +127,86 @@ class KhushuSettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.khushuType;
     final colors = context.khushuColors;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: type.body.copyWith(fontWeight: FontWeight.w600)),
+        if (support != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            support!,
+            style: type.label.copyWith(
+              fontWeight: FontWeight.w400,
+              color: colors.textSupport,
+            ),
+          ),
+        ],
+      ],
+    );
+    final valueText = value == null
+        ? null
+        : Text(
+            value!,
+            textAlign: TextAlign.end,
+            style: type.meta.copyWith(color: colors.textSupport),
+          );
+    // At large text a value or control beside the label would squeeze it
+    // into a narrow column, breaking words, so they move under it instead.
+    final stacked =
+        (value != null || trailing != null) &&
+        MediaQuery.textScalerOf(context).scale(10) > 13;
     final row = Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.divider)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  label,
-                  style: type.body.copyWith(fontWeight: FontWeight.w600),
+                words,
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    if (value != null)
+                      Expanded(
+                        child: Text(
+                          value!,
+                          style: type.meta.copyWith(color: colors.textSupport),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    if (trailing != null) ...[
+                      const SizedBox(width: KhushuSpacing.large),
+                      trailing!,
+                    ],
+                  ],
                 ),
-                if (support != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    support!,
-                    style: type.label.copyWith(
-                      fontWeight: FontWeight.w400,
-                      color: colors.textSupport,
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: words),
+                if (valueText != null) ...[
+                  const SizedBox(width: KhushuSpacing.large),
+                  // Align fills the Flexible's share so a short value sits
+                  // on the row's trailing edge rather than at the start of
+                  // its half.
+                  Flexible(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: valueText,
                     ),
                   ),
                 ],
+                if (trailing != null) ...[
+                  const SizedBox(width: KhushuSpacing.large),
+                  trailing!,
+                ],
               ],
             ),
-          ),
-          if (value != null) ...[
-            const SizedBox(width: KhushuSpacing.large),
-            // Align fills the Flexible's share so a short value sits on
-            // the row's trailing edge rather than at the start of its half.
-            Flexible(
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Text(
-                  value!,
-                  textAlign: TextAlign.end,
-                  style: type.meta.copyWith(color: colors.textSupport),
-                ),
-              ),
-            ),
-          ],
-          if (trailing != null) ...[
-            const SizedBox(width: KhushuSpacing.large),
-            trailing!,
-          ],
-        ],
-      ),
     );
     if (onTap == null) return MergeSemantics(child: row);
     return MergeSemantics(

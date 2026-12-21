@@ -523,6 +523,20 @@ class StrictRequirementList extends ConsumerWidget {
             builder: (context) {
               final (label, support, cta) = _labels[r]!;
               final on = missing != null && !missing!.contains(r);
+              final Widget trailing = switch (missing) {
+                null => const SizedBox.shrink(),
+                _ when on || !grantable => Text(
+                  on ? (grantable ? 'Allowed' : 'On') : 'Off',
+                  style: type.meta.copyWith(color: colors.textSupport),
+                ),
+                _ => OutlinedButton(
+                  onPressed: () => grantStrictRequirement(ref, r),
+                  child: Text(cta),
+                ),
+              };
+              // At large text the state or button sits under the words, so
+              // they keep the row's width.
+              final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
               return Container(
                 key: Key('strict-requirement-${r.name}'),
                 constraints: const BoxConstraints(minHeight: 72),
@@ -555,22 +569,17 @@ class StrictRequirementList extends ConsumerWidget {
                               color: colors.textSupport,
                             ),
                           ),
+                          if (stacked) ...[
+                            const SizedBox(height: KhushuSpacing.small),
+                            trailing,
+                          ],
                         ],
                       ),
                     ),
-                    const SizedBox(width: KhushuSpacing.medium),
-                    if (missing == null)
-                      const SizedBox.shrink()
-                    else if (on || !grantable)
-                      Text(
-                        on ? (grantable ? 'Allowed' : 'On') : 'Off',
-                        style: type.meta.copyWith(color: colors.textSupport),
-                      )
-                    else
-                      OutlinedButton(
-                        onPressed: () => grantStrictRequirement(ref, r),
-                        child: Text(cta),
-                      ),
+                    if (!stacked) ...[
+                      const SizedBox(width: KhushuSpacing.medium),
+                      trailing,
+                    ],
                   ],
                 ),
               );
@@ -613,9 +622,7 @@ class _StrictPage extends StatelessWidget {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KhushuSpacing.pageInset,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: context.pageInset),
               children: [
                 SizedBox(height: khushuSetupTopSpace(context)),
                 ...body,
@@ -624,10 +631,10 @@ class _StrictPage extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KhushuSpacing.pageInset,
+            padding: EdgeInsets.fromLTRB(
+              context.pageInset,
               KhushuSpacing.medium,
-              KhushuSpacing.pageInset,
+              context.pageInset,
               KhushuSpacing.medium,
             ),
             child: Column(
@@ -729,7 +736,7 @@ class _FocusCard extends StatelessWidget {
     final type = context.khushuType;
     final colors = context.khushuColors;
     return Container(
-      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+      padding: EdgeInsets.all(context.pageInset),
       decoration: BoxDecoration(
         color: colors.focusSurface,
         borderRadius: KhushuRadii.focus,
