@@ -85,8 +85,8 @@ class _CitySearchScreenState extends ConsumerState<CitySearchScreen> {
                     hint = null;
                   }
                   return ListView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: KhushuSpacing.pageInset,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.pageInset,
                     ),
                     children: [
                       SizedBox(height: khushuSetupTopSpace(context)),
@@ -134,11 +134,11 @@ class _CitySearchScreenState extends ConsumerState<CitySearchScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.medium,
-                KhushuSpacing.pageInset,
-                KhushuSpacing.pageInset,
+                context.pageInset,
+                context.pageInset,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

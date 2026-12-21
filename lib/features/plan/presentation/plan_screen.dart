@@ -230,9 +230,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   SizedBox(height: khushuSetupTopSpace(context)),
                   Text(planHeadline, style: type.displayWelcome),
@@ -336,10 +334,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.medium,
-                KhushuSpacing.pageInset,
+                context.pageInset,
                 KhushuSpacing.medium,
               ),
               child: Column(

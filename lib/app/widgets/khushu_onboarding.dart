@@ -67,10 +67,10 @@ class _KhushuSetupFrameState extends State<KhushuSetupFrame> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
+                padding: EdgeInsets.fromLTRB(
                   KhushuSpacing.small,
                   KhushuSpacing.small,
-                  KhushuSpacing.pageInset,
+                  context.pageInset,
                   0,
                 ),
                 child: ConstrainedBox(

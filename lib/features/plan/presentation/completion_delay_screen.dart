@@ -46,9 +46,7 @@ class _CompletionDelayScreenState extends State<CompletionDelayScreen> {
       appBar: AppBar(
         actions: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(
-              end: KhushuSpacing.pageInset,
-            ),
+            padding: EdgeInsetsDirectional.only(end: context.pageInset),
             child: Center(
               child: Text(
                 'All prayers',
@@ -65,9 +63,7 @@ class _CompletionDelayScreenState extends State<CompletionDelayScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   const SizedBox(height: KhushuSpacing.large),
                   const KhushuEyebrow('After preparation'),
@@ -125,7 +121,7 @@ class _CompletionDelayScreenState extends State<CompletionDelayScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+              padding: EdgeInsets.all(context.pageInset),
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(_minutes),
                 child: const Text('Save'),

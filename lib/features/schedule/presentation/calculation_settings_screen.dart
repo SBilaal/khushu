@@ -166,9 +166,7 @@ class _CalculationSettingsScreenState
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   SizedBox(height: khushuSetupTopSpace(context)),
                   const KhushuEyebrow('Calculation'),
@@ -239,9 +237,7 @@ class _CalculationSettingsScreenState
       appBar: AppBar(
         actions: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(
-              end: KhushuSpacing.pageInset,
-            ),
+            padding: EdgeInsetsDirectional.only(end: context.pageInset),
             child: Center(
               child: Text(
                 widget.location.label.split(',').first,
@@ -261,9 +257,7 @@ class _CalculationSettingsScreenState
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   const SizedBox(height: KhushuSpacing.large),
                   Text(calculationAdvancedHeadline, style: type.displayWelcome),
@@ -412,10 +406,10 @@ Future<T?> _showChoice<T>(
           padding: const EdgeInsets.only(bottom: KhushuSpacing.large),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 0,
-                KhushuSpacing.pageInset,
+                context.pageInset,
                 KhushuSpacing.small,
               ),
               child: Text(title, style: type.titleSection),
@@ -424,8 +418,8 @@ Future<T?> _showChoice<T>(
               Semantics(
                 selected: value == current,
                 child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: KhushuSpacing.pageInset,
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: context.pageInset,
                   ),
                   title: Text(describe(value), style: type.body),
                   trailing: value == current
@@ -743,11 +737,11 @@ class _OffsetSheetState extends State<_OffsetSheet> {
     final label = widget.time.label;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          KhushuSpacing.pageInset,
+        padding: EdgeInsets.fromLTRB(
+          context.pageInset,
           0,
-          KhushuSpacing.pageInset,
-          KhushuSpacing.pageInset,
+          context.pageInset,
+          context.pageInset,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -811,11 +805,11 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      KhushuSpacing.pageInset,
+    padding: EdgeInsets.fromLTRB(
+      context.pageInset,
       KhushuSpacing.medium,
-      KhushuSpacing.pageInset,
-      KhushuSpacing.pageInset,
+      context.pageInset,
+      context.pageInset,
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,

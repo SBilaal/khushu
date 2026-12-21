@@ -84,7 +84,7 @@ class _TodayTourState extends State<TodayTour> {
         final hole = target
             ?.inflate(KhushuSpacing.small)
             .intersect(Offset.zero & size);
-        final cardWidth = (size.width - 2 * KhushuSpacing.pageInset).clamp(
+        final cardWidth = (size.width - 2 * context.pageInset).clamp(
           0.0,
           480.0,
         );
@@ -184,6 +184,7 @@ class _TodayTourState extends State<TodayTour> {
                     padding: padding,
                     cardWidth: cardWidth,
                     nubX: nubX,
+                    inset: context.pageInset,
                   ),
                   children: [
                     LayoutId(id: _Part.card, child: card),
@@ -224,21 +225,20 @@ class _CardPlacement extends MultiChildLayoutDelegate {
     required this.padding,
     required this.cardWidth,
     required this.nubX,
+    required this.inset,
   });
 
   final Rect hole;
   final EdgeInsets padding;
   final double cardWidth;
   final double nubX;
+  final double inset;
 
   static const _gap = KhushuSpacing.xSmall;
 
   @override
   void performLayout(Size size) {
-    final maxHeight = math.max(
-      0.0,
-      size.height - padding.vertical - 2 * KhushuSpacing.pageInset,
-    );
+    final maxHeight = math.max(0.0, size.height - padding.vertical - 2 * inset);
     final card = layoutChild(
       _Part.card,
       BoxConstraints(
@@ -279,11 +279,8 @@ class _CardPlacement extends MultiChildLayoutDelegate {
         Offset(
           left,
           math.max(
-            padding.top + KhushuSpacing.pageInset,
-            size.height -
-                padding.bottom -
-                KhushuSpacing.pageInset -
-                card.height,
+            padding.top + inset,
+            size.height - padding.bottom - inset - card.height,
           ),
         ),
       );
@@ -295,7 +292,8 @@ class _CardPlacement extends MultiChildLayoutDelegate {
       hole != old.hole ||
       padding != old.padding ||
       cardWidth != old.cardWidth ||
-      nubX != old.nubX;
+      nubX != old.nubX ||
+      inset != old.inset;
 }
 
 /// The small triangle joining the card to the control it describes.

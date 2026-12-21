@@ -133,9 +133,7 @@ class _PrayerTimeScreenState extends ConsumerState<PrayerTimeScreen> {
         actions: [
           if (kindInBar)
             Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: KhushuSpacing.pageInset,
-              ),
+              padding: EdgeInsetsDirectional.only(end: context.pageInset),
               child: kind,
             ),
         ],
@@ -147,9 +145,7 @@ class _PrayerTimeScreenState extends ConsumerState<PrayerTimeScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   const SizedBox(height: KhushuSpacing.large),
                   if (!kindInBar) ...[
@@ -228,10 +224,10 @@ class _PrayerTimeScreenState extends ConsumerState<PrayerTimeScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.medium,
-                KhushuSpacing.pageInset,
+                context.pageInset,
                 KhushuSpacing.medium,
               ),
               child: Column(

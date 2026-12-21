@@ -112,9 +112,7 @@ class _ArrivalActionsScreenState extends ConsumerState<ArrivalActionsScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   SizedBox(height: khushuSetupTopSpace(context)),
                   KhushuEyebrow('$label · ${widget.actionTime}'),
@@ -237,10 +235,10 @@ class _ArrivalActionsScreenState extends ConsumerState<ArrivalActionsScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.medium,
-                KhushuSpacing.pageInset,
+                context.pageInset,
                 KhushuSpacing.medium,
               ),
               child: FilledButton(
@@ -294,9 +292,7 @@ class SilenceAccessScreen extends ConsumerWidget {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KhushuSpacing.pageInset,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: context.pageInset),
                 children: [
                   SizedBox(height: khushuSetupTopSpace(context)),
                   const KhushuEyebrow('Silence phone'),
@@ -384,10 +380,10 @@ class SilenceAccessScreen extends ConsumerWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.medium,
-                KhushuSpacing.pageInset,
+                context.pageInset,
                 KhushuSpacing.medium,
               ),
               child: Column(

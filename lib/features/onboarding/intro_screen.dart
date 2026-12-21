@@ -64,8 +64,8 @@ class _IntroScreenState extends State<IntroScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.xSmall,
                 KhushuSpacing.small,
                 KhushuSpacing.xSmall,
@@ -170,11 +170,11 @@ class _IntroScreenState extends State<IntroScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.medium,
-                KhushuSpacing.pageInset,
-                KhushuSpacing.pageInset,
+                context.pageInset,
+                context.pageInset,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -242,10 +242,10 @@ class _IntroPage extends StatelessWidget {
     final art = this.art;
     return LayoutBuilder(
       builder: (context, box) {
-        const padding = EdgeInsets.fromLTRB(
-          KhushuSpacing.pageInset,
+        final padding = EdgeInsets.fromLTRB(
+          context.pageInset,
           KhushuSpacing.small,
-          KhushuSpacing.pageInset,
+          context.pageInset,
           KhushuSpacing.large,
         );
         // The panel takes whatever height the words leave, down to a floor

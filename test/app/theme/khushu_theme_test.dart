@@ -109,8 +109,26 @@ void main() {
     expect(halfway.extension<KhushuTypography>()!.body.fontSize, 14);
   });
 
+  for (final (width, inset) in [(320.0, 16.0), (359.0, 16.0), (360.0, 20.0)]) {
+    testWidgets('page inset is $inset at width $width', (tester) async {
+      late double read;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: Size(width, 800)),
+          child: Builder(
+            builder: (context) {
+              read = context.pageInset;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(read, inset);
+    });
+  }
+
   test('layout and reduced-motion values are reusable', () {
-    expect(KhushuSpacing.pageInset, 20);
+    expect(KhushuSpacing.regularInset, 20);
     expect(KhushuSpacing.sectionGap, 24);
     expect(KhushuRadii.focus, BorderRadius.circular(12));
     expect(KhushuMotion.appearanceDuration(reduceMotion: true), Duration.zero);

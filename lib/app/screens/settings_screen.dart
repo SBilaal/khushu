@@ -91,10 +91,10 @@ class SettingsScreen extends ConsumerWidget {
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            KhushuSpacing.pageInset,
+          padding: EdgeInsets.fromLTRB(
+            context.pageInset,
             KhushuSpacing.small,
-            KhushuSpacing.pageInset,
+            context.pageInset,
             KhushuSpacing.chapterGap,
           ),
           children: [

@@ -613,9 +613,7 @@ class _StrictPage extends StatelessWidget {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KhushuSpacing.pageInset,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: context.pageInset),
               children: [
                 SizedBox(height: khushuSetupTopSpace(context)),
                 ...body,
@@ -624,10 +622,10 @@ class _StrictPage extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KhushuSpacing.pageInset,
+            padding: EdgeInsets.fromLTRB(
+              context.pageInset,
               KhushuSpacing.medium,
-              KhushuSpacing.pageInset,
+              context.pageInset,
               KhushuSpacing.medium,
             ),
             child: Column(
@@ -729,7 +727,7 @@ class _FocusCard extends StatelessWidget {
     final type = context.khushuType;
     final colors = context.khushuColors;
     return Container(
-      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+      padding: EdgeInsets.all(context.pageInset),
       decoration: BoxDecoration(
         color: colors.focusSurface,
         borderRadius: KhushuRadii.focus,

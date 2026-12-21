@@ -18,7 +18,7 @@ Widget specimen({
   home: Scaffold(
     // Not lazy: every primitive is built even when it is off-screen.
     body: SingleChildScrollView(
-      padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+      padding: const EdgeInsets.all(KhushuSpacing.regularInset),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

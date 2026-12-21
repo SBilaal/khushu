@@ -67,14 +67,14 @@ class _LateCheckInScreenState extends ConsumerState<LateCheckInScreen> {
                 style: type.meta.copyWith(color: colors.textSupport),
               ),
             ),
-          const SizedBox(width: KhushuSpacing.pageInset),
+          SizedBox(width: context.pageInset),
         ],
       ),
       body: SafeArea(
         child: openAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => Padding(
-            padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+            padding: EdgeInsets.all(context.pageInset),
             child: Text(
               'Your open check-ins could not be loaded.',
               style: type.bodyLarge,
@@ -89,11 +89,11 @@ class _LateCheckInScreenState extends ConsumerState<LateCheckInScreen> {
               children: [
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      KhushuSpacing.pageInset,
+                    padding: EdgeInsets.fromLTRB(
+                      context.pageInset,
                       KhushuSpacing.small,
-                      KhushuSpacing.pageInset,
-                      KhushuSpacing.pageInset,
+                      context.pageInset,
+                      context.pageInset,
                     ),
                     children: [
                       const KhushuEyebrow('Unresolved'),
@@ -161,10 +161,10 @@ class _LateCheckInScreenState extends ConsumerState<LateCheckInScreen> {
                 ),
                 if (open.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KhushuSpacing.pageInset,
+                    padding: EdgeInsets.fromLTRB(
+                      context.pageInset,
                       0,
-                      KhushuSpacing.pageInset,
+                      context.pageInset,
                       KhushuSpacing.xLarge,
                     ),
                     child: FilledButton(

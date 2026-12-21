@@ -53,14 +53,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               KhushuSegment(value: _View.month, label: 'Month'),
             ],
           ),
-          const SizedBox(width: KhushuSpacing.pageInset),
+          SizedBox(width: context.pageInset),
         ],
       ),
       body: SafeArea(
         child: historyAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => Padding(
-            padding: const EdgeInsets.all(KhushuSpacing.pageInset),
+            padding: EdgeInsets.all(context.pageInset),
             child: Text(
               'Your habit history could not be opened.',
               style: type.bodyLarge,
@@ -96,11 +96,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             };
 
             return ListView(
-              padding: const EdgeInsets.fromLTRB(
-                KhushuSpacing.pageInset,
+              padding: EdgeInsets.fromLTRB(
+                context.pageInset,
                 KhushuSpacing.small,
-                KhushuSpacing.pageInset,
-                KhushuSpacing.pageInset,
+                context.pageInset,
+                context.pageInset,
               ),
               children: [
                 Text(
@@ -655,11 +655,11 @@ class _EntriesSheet extends ConsumerWidget {
       maxChildSize: .95,
       builder: (context, controller) => ListView(
         controller: controller,
-        padding: const EdgeInsets.fromLTRB(
-          KhushuSpacing.pageInset,
+        padding: EdgeInsets.fromLTRB(
+          context.pageInset,
           0,
-          KhushuSpacing.pageInset,
-          KhushuSpacing.pageInset,
+          context.pageInset,
+          context.pageInset,
         ),
         children: [
           Semantics(header: true, child: Text(title, style: type.titleSection)),

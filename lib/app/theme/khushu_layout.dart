@@ -11,7 +11,9 @@ abstract final class KhushuSpacing {
   static const chapter = 48.0;
   static const spacious = 64.0;
 
-  static const pageInset = 20.0;
+  /// The page inset on a regular phone. Read [KhushuInsets.pageInset]
+  /// instead: it drops to [compactInset] on a narrow phone.
+  static const regularInset = 20.0;
   static const compactInset = 16.0;
   static const largeInset = 24.0;
   static const relatedGap = 16.0;
@@ -33,6 +35,17 @@ abstract final class KhushuSpacing {
     final centred = (width - maxContentWidth) / 2;
     return centred > small ? centred : small;
   }
+}
+
+/// Width-aware insets, read from the screen size.
+extension KhushuInsets on BuildContext {
+  /// A page's side inset: [KhushuSpacing.compactInset] (16) on a phone
+  /// narrower than 360, otherwise [KhushuSpacing.regularInset] (20). On a
+  /// wide screen the safe-area padding adds the gutter, so the inset there
+  /// is 28 or more.
+  double get pageInset => MediaQuery.sizeOf(this).width < 360
+      ? KhushuSpacing.compactInset
+      : KhushuSpacing.regularInset;
 }
 
 abstract final class KhushuRadii {
