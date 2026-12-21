@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -294,8 +296,27 @@ class _WeekGrid extends StatelessWidget {
     final type = context.khushuType;
     final colors = context.khushuColors;
     final days = [for (var i = 0; i < 7; i++) weekStart.addDays(i)];
-    const nameWidth = 84.0;
 
+    // The name column grows with the text, up to a third of the row; past
+    // that the name shrinks to fit rather than breaking mid-word.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final nameWidth = math.min(
+          MediaQuery.textScalerOf(context).scale(84),
+          box.maxWidth / 3,
+        );
+        return _grid(context, type, colors, days, nameWidth);
+      },
+    );
+  }
+
+  Widget _grid(
+    BuildContext context,
+    KhushuTypography type,
+    KhushuColors colors,
+    List<LocalDate> days,
+    double nameWidth,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -305,7 +326,7 @@ class _WeekGrid extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: KhushuSpacing.small),
             child: Row(
               children: [
-                const SizedBox(width: nameWidth),
+                SizedBox(width: nameWidth),
                 for (final letter in _dayLetters)
                   Expanded(
                     child: Text(
@@ -356,10 +377,15 @@ class _WeekGrid extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: nameWidth,
-                        child: Text(
-                          prayer.label,
-                          style: type.body.copyWith(
-                            fontWeight: FontWeight.w600,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            prayer.label,
+                            maxLines: 1,
+                            style: type.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),

@@ -71,7 +71,7 @@ class KhushuSegmentedPicker<T> extends StatelessWidget {
               constraints: const BoxConstraints(
                 minHeight: KhushuSpacing.touchMin - 2 * KhushuSpacing.xSmall,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 13),
+              padding: const EdgeInsets.symmetric(horizontal: _segmentPadding),
               decoration: BoxDecoration(
                 color: selected ? colors.surface : Colors.transparent,
                 borderRadius: KhushuRadii.chip,
@@ -108,29 +108,70 @@ class KhushuSegmentedPicker<T> extends StatelessWidget {
       );
     }
 
-    return Semantics(
-      label: label,
-      container: true,
-      child: Container(
-        padding: const EdgeInsets.all(KhushuSpacing.xSmall),
-        decoration: BoxDecoration(
-          color: colors.surface.withValues(alpha: .68),
-          borderRadius: KhushuRadii.chip,
-          border: Border.all(color: colors.divider),
-        ),
-        child: Row(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            for (final option in segments)
-              expand
-                  ? Expanded(child: segment(option))
-                  : Flexible(child: segment(option)),
-          ],
-        ),
-      ),
+    // When the choices can't sit side by side at their natural width (large
+    // text on a narrow phone) they stack, rather than breaking words.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final widths = [
+          for (final option in segments) _natural(context, option),
+        ];
+        const chrome = 2 * KhushuSpacing.xSmall + 2;
+        final needed = expand
+            ? widths.reduce((a, b) => a > b ? a : b) * segments.length
+            : widths.fold(0.0, (a, b) => a + b);
+        final stacked = needed + chrome > box.maxWidth;
+        return Semantics(
+          label: label,
+          container: true,
+          child: Container(
+            padding: const EdgeInsets.all(KhushuSpacing.xSmall),
+            decoration: BoxDecoration(
+              color: colors.surface.withValues(alpha: .68),
+              borderRadius: stacked ? KhushuRadii.container : KhushuRadii.chip,
+              border: Border.all(color: colors.divider),
+            ),
+            child: stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [for (final option in segments) segment(option)],
+                  )
+                : Row(
+                    mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                    children: [
+                      // They fit, so each takes its natural width: Flexible
+                      // would halve the row and break the longer label.
+                      for (final option in segments)
+                        expand
+                            ? Expanded(child: segment(option))
+                            : segment(option),
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
+
+  /// A segment's width with its label on one line.
+  double _natural(BuildContext context, KhushuSegment<T> option) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: option.label,
+        style: context.khushuType.label.copyWith(fontWeight: FontWeight.w700),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width +
+        2 * _segmentPadding +
+        (option.swatch == null ? 0 : 12 + KhushuSpacing.small);
+  }
 }
+
+const _segmentPadding = 13.0;
 
 class _SwatchPainter extends CustomPainter {
   const _SwatchPainter(this.swatch);

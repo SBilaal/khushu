@@ -523,6 +523,20 @@ class StrictRequirementList extends ConsumerWidget {
             builder: (context) {
               final (label, support, cta) = _labels[r]!;
               final on = missing != null && !missing!.contains(r);
+              final Widget trailing = switch (missing) {
+                null => const SizedBox.shrink(),
+                _ when on || !grantable => Text(
+                  on ? (grantable ? 'Allowed' : 'On') : 'Off',
+                  style: type.meta.copyWith(color: colors.textSupport),
+                ),
+                _ => OutlinedButton(
+                  onPressed: () => grantStrictRequirement(ref, r),
+                  child: Text(cta),
+                ),
+              };
+              // At large text the state or button sits under the words, so
+              // they keep the row's width.
+              final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
               return Container(
                 key: Key('strict-requirement-${r.name}'),
                 constraints: const BoxConstraints(minHeight: 72),
@@ -555,22 +569,17 @@ class StrictRequirementList extends ConsumerWidget {
                               color: colors.textSupport,
                             ),
                           ),
+                          if (stacked) ...[
+                            const SizedBox(height: KhushuSpacing.small),
+                            trailing,
+                          ],
                         ],
                       ),
                     ),
-                    const SizedBox(width: KhushuSpacing.medium),
-                    if (missing == null)
-                      const SizedBox.shrink()
-                    else if (on || !grantable)
-                      Text(
-                        on ? (grantable ? 'Allowed' : 'On') : 'Off',
-                        style: type.meta.copyWith(color: colors.textSupport),
-                      )
-                    else
-                      OutlinedButton(
-                        onPressed: () => grantStrictRequirement(ref, r),
-                        child: Text(cta),
-                      ),
+                    if (!stacked) ...[
+                      const SizedBox(width: KhushuSpacing.medium),
+                      trailing,
+                    ],
                   ],
                 ),
               );

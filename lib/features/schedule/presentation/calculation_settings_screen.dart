@@ -629,7 +629,33 @@ class _OffsetTiles extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.khushuType;
     final colors = context.khushuColors;
-    const perRow = 3;
+    // Three to a row while the longest name fits on one line, else two,
+    // else one, so a name never breaks mid-word.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final style = type.label.copyWith(fontWeight: FontWeight.w400);
+        var longest = 0.0;
+        for (final time in DailyTime.values) {
+          final painter = TextPainter(
+            text: TextSpan(text: time.label, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          if (painter.width > longest) longest = painter.width;
+          painter.dispose();
+        }
+        final tile = longest + 2 * KhushuSpacing.small;
+        bool fits(int n) =>
+            n * tile + (n - 1) * KhushuSpacing.small <= box.maxWidth;
+        final perRow = fits(3) ? 3 : (fits(2) ? 2 : 1);
+        return _tiles(type, colors, perRow);
+      },
+    );
+  }
+
+  Widget _tiles(KhushuTypography type, KhushuColors colors, int perRow) {
     final rows = [
       for (var i = 0; i < DailyTime.values.length; i += perRow)
         DailyTime.values.sublist(i, i + perRow),
