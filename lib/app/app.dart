@@ -130,6 +130,22 @@ class _KhushuAppState extends ConsumerState<KhushuApp>
         reduceMotion: reduceMotion,
       ),
       themeAnimationCurve: KhushuMotion.curve,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final gutter = KhushuSpacing.wideGutter(media.size.width);
+        if (gutter == 0) return child!;
+        EdgeInsets widen(EdgeInsets insets) => insets.copyWith(
+          left: insets.left + gutter,
+          right: insets.right + gutter,
+        );
+        return MediaQuery(
+          data: media.copyWith(
+            padding: widen(media.padding),
+            viewPadding: widen(media.viewPadding),
+          ),
+          child: child!,
+        );
+      },
       initialRoute: '/',
       routes: {
         '/': (_) => const TodayScreen(),

@@ -83,22 +83,25 @@ class _KhushuSetupFrameState extends State<KhushuSetupFrame> {
                         const BackButton()
                       else
                         const SizedBox(height: KhushuSpacing.touchMin),
-                      const Spacer(),
+                      const SizedBox(width: KhushuSpacing.medium),
                       if (step != null || widget.note != null)
-                        Semantics(
-                          label: [
-                            ?widget.note,
-                            if (step != null)
-                              'Step $step of ${widget.stepCount}',
-                          ].join(', '),
-                          excludeSemantics: true,
-                          child: Text(
-                            [
+                        Expanded(
+                          child: Semantics(
+                            label: [
                               ?widget.note,
-                              if (step != null) '$step / ${widget.stepCount}',
-                            ].join(' · '),
-                            style: type.meta.copyWith(
-                              color: colors.textSupport,
+                              if (step != null)
+                                'Step $step of ${widget.stepCount}',
+                            ].join(', '),
+                            excludeSemantics: true,
+                            child: Text(
+                              [
+                                ?widget.note,
+                                if (step != null) '$step / ${widget.stepCount}',
+                              ].join(' · '),
+                              textAlign: TextAlign.end,
+                              style: type.meta.copyWith(
+                                color: colors.textSupport,
+                              ),
                             ),
                           ),
                         ),

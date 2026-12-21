@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:khushu/app/theme/khushu_colors.dart';
 import 'package:khushu/app/theme/khushu_layout.dart';
@@ -87,20 +89,13 @@ class _TodayTourState extends State<TodayTour> {
           480.0,
         );
         final cardLeft = (size.width - cardWidth) / 2;
-        // The card goes on whichever side of the control has more room.
-        final roomAbove = hole?.top ?? 0;
-        final roomBelow = hole == null ? 0 : size.height - hole.bottom;
-        final below = roomBelow >= roomAbove;
+        final padding = MediaQuery.paddingOf(context);
         final nubX = hole == null
             ? cardWidth / 2
             : (hole.center.dx - cardLeft).clamp(
                 KhushuSpacing.xLarge,
                 cardWidth - KhushuSpacing.xLarge,
               );
-        final nub = CustomPaint(
-          size: const Size(_nubWidth, _nubHeight),
-          painter: _NubPainter(color: colors.surface, up: below),
-        );
         final card = Material(
           color: colors.surface,
           elevation: 2,
@@ -108,7 +103,9 @@ class _TodayTourState extends State<TodayTour> {
             borderRadius: KhushuRadii.container,
             side: BorderSide(color: colors.divider),
           ),
-          child: Padding(
+          clipBehavior: Clip.antiAlias,
+          // Scrolls only if the card is taller than the screen.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
               KhushuSpacing.large,
               KhushuSpacing.large,
@@ -162,23 +159,6 @@ class _TodayTourState extends State<TodayTour> {
             ),
           ),
         );
-        final pointed = Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (below)
-              Padding(
-                padding: EdgeInsets.only(left: nubX - _nubWidth / 2),
-                child: nub,
-              ),
-            card,
-            if (!below)
-              Padding(
-                padding: EdgeInsets.only(left: nubX - _nubWidth / 2),
-                child: nub,
-              ),
-          ],
-        );
         return Stack(
           children: [
             // Dims everything but the control, and keeps taps off the
@@ -197,25 +177,29 @@ class _TodayTourState extends State<TodayTour> {
               ),
             ),
             if (hole != null)
-              Positioned(
-                left: cardLeft,
-                width: cardWidth,
-                top: below ? hole.bottom + KhushuSpacing.xSmall : 0,
-                bottom: below
-                    ? 0
-                    : size.height - hole.top + KhushuSpacing.xSmall,
-                child: SafeArea(
-                  top: !below,
-                  bottom: below,
-                  child: Align(
-                    alignment: below
-                        ? Alignment.topCenter
-                        : Alignment.bottomCenter,
-                    child: SingleChildScrollView(
-                      reverse: !below,
-                      child: pointed,
-                    ),
+              Positioned.fill(
+                child: CustomMultiChildLayout(
+                  delegate: _CardPlacement(
+                    hole: hole,
+                    padding: padding,
+                    cardWidth: cardWidth,
+                    nubX: nubX,
                   ),
+                  children: [
+                    LayoutId(id: _Part.card, child: card),
+                    LayoutId(
+                      id: _Part.nubUp,
+                      child: CustomPaint(
+                        painter: _NubPainter(color: colors.surface, up: true),
+                      ),
+                    ),
+                    LayoutId(
+                      id: _Part.nubDown,
+                      child: CustomPaint(
+                        painter: _NubPainter(color: colors.surface, up: false),
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -223,9 +207,95 @@ class _TodayTourState extends State<TodayTour> {
       },
     );
   }
+}
 
-  static const _nubWidth = 20.0;
-  static const _nubHeight = 10.0;
+const _nubWidth = 20.0;
+const _nubHeight = 10.0;
+
+enum _Part { card, nubUp, nubDown }
+
+/// Measures the card, then puts it on whichever side of the control has
+/// more room, pointing at it. If neither side holds it whole, it sits at the
+/// bottom of the screen over the control, with no pointer, so the tip and
+/// its buttons are never pushed out of view.
+class _CardPlacement extends MultiChildLayoutDelegate {
+  _CardPlacement({
+    required this.hole,
+    required this.padding,
+    required this.cardWidth,
+    required this.nubX,
+  });
+
+  final Rect hole;
+  final EdgeInsets padding;
+  final double cardWidth;
+  final double nubX;
+
+  static const _gap = KhushuSpacing.xSmall;
+
+  @override
+  void performLayout(Size size) {
+    final maxHeight = math.max(
+      0.0,
+      size.height - padding.vertical - 2 * KhushuSpacing.pageInset,
+    );
+    final card = layoutChild(
+      _Part.card,
+      BoxConstraints(
+        minWidth: cardWidth,
+        maxWidth: cardWidth,
+        maxHeight: maxHeight,
+      ),
+    );
+    const nub = BoxConstraints.tightFor(width: _nubWidth, height: _nubHeight);
+    layoutChild(_Part.nubUp, nub);
+    layoutChild(_Part.nubDown, nub);
+    final left = (size.width - cardWidth) / 2;
+    final nubLeft = left + nubX - _nubWidth / 2;
+    const hidden = Offset(-1000, -1000);
+    final needed = card.height + _nubHeight + _gap;
+    final roomAbove = hole.top - padding.top;
+    final roomBelow = size.height - padding.bottom - hole.bottom;
+    final fitsBelow = needed <= roomBelow;
+    final fitsAbove = needed <= roomAbove;
+    if (fitsBelow && (roomBelow >= roomAbove || !fitsAbove)) {
+      final top = hole.bottom + _gap;
+      positionChild(_Part.nubUp, Offset(nubLeft, top));
+      positionChild(_Part.nubDown, hidden);
+      positionChild(_Part.card, Offset(left, top + _nubHeight));
+    } else if (fitsAbove) {
+      final bottom = hole.top - _gap;
+      positionChild(_Part.nubDown, Offset(nubLeft, bottom - _nubHeight));
+      positionChild(_Part.nubUp, hidden);
+      positionChild(
+        _Part.card,
+        Offset(left, bottom - _nubHeight - card.height),
+      );
+    } else {
+      positionChild(_Part.nubUp, hidden);
+      positionChild(_Part.nubDown, hidden);
+      positionChild(
+        _Part.card,
+        Offset(
+          left,
+          math.max(
+            padding.top + KhushuSpacing.pageInset,
+            size.height -
+                padding.bottom -
+                KhushuSpacing.pageInset -
+                card.height,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  bool shouldRelayout(_CardPlacement old) =>
+      hole != old.hole ||
+      padding != old.padding ||
+      cardWidth != old.cardWidth ||
+      nubX != old.nubX;
 }
 
 /// The small triangle joining the card to the control it describes.

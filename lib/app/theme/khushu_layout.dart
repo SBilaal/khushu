@@ -19,6 +19,20 @@ abstract final class KhushuSpacing {
   static const chapterGap = 48.0;
   static const touchMin = 48.0;
   static const hairline = 1.0;
+
+  /// The widest a page's content column gets, insets included.
+  static const maxContentWidth = 640.0;
+
+  /// Extra side room on a wide screen, added to the safe-area padding so
+  /// every page centres its content in a column of at most
+  /// [maxContentWidth], while backgrounds still reach the edges. From 600
+  /// px it is at least 8, so the page inset becomes 28 (the 24–32 tablet
+  /// range).
+  static double wideGutter(double width) {
+    if (width < 600) return 0;
+    final centred = (width - maxContentWidth) / 2;
+    return centred > small ? centred : small;
+  }
 }
 
 abstract final class KhushuRadii {

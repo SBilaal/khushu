@@ -114,23 +114,30 @@ class _PrayerTimeScreenState extends ConsumerState<PrayerTimeScreen> {
     final colors = context.khushuColors;
     final label = widget.prayer.label;
     final fixed = _rule is FixedTimeRule;
+    final kind = KhushuSegmentedPicker<bool>(
+      label: 'Action time kind',
+      value: fixed,
+      segments: const [
+        KhushuSegment(value: false, label: 'Offset'),
+        KhushuSegment(value: true, label: 'Fixed'),
+      ],
+      onChanged: _setKind,
+    );
+    // In the app bar while it fits beside the back button; otherwise at the
+    // top of the page.
+    final kindInBar =
+        160 * MediaQuery.textScalerOf(context).scale(1) <=
+        MediaQuery.sizeOf(context).width - 72;
     return Scaffold(
       appBar: AppBar(
         actions: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(
-              end: KhushuSpacing.pageInset,
+          if (kindInBar)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                end: KhushuSpacing.pageInset,
+              ),
+              child: kind,
             ),
-            child: KhushuSegmentedPicker<bool>(
-              label: 'Action time kind',
-              value: fixed,
-              segments: const [
-                KhushuSegment(value: false, label: 'Offset'),
-                KhushuSegment(value: true, label: 'Fixed'),
-              ],
-              onChanged: _setKind,
-            ),
-          ),
         ],
       ),
       body: SafeArea(
@@ -145,6 +152,10 @@ class _PrayerTimeScreenState extends ConsumerState<PrayerTimeScreen> {
                 ),
                 children: [
                   const SizedBox(height: KhushuSpacing.large),
+                  if (!kindInBar) ...[
+                    Align(alignment: Alignment.centerLeft, child: kind),
+                    const SizedBox(height: KhushuSpacing.large),
+                  ],
                   KhushuEyebrow(label),
                   const SizedBox(height: KhushuSpacing.medium),
                   Text(prayerTimeHeadline, style: type.displayWelcome),

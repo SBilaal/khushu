@@ -452,9 +452,20 @@ class _PickerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     final colors = context.khushuColors;
     final text = _LabelAndSupport(label: label, support: support);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The picker goes beneath the label once enlarged text or a narrow
+        // screen would squeeze them side by side.
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final stacked = scale > 1.3 || box.maxWidth < 280 * scale;
+        return _row(colors, text, stacked);
+      },
+    );
+  }
+
+  Widget _row(KhushuColors colors, Widget text, bool stacked) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
